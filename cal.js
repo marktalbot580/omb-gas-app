@@ -147,6 +147,7 @@ function renderBook(v) {
     <h2>Notes</h2><div class="card">${f('notes', 'Anything to remember', { area: 1 })}</div>
     <button class="btn gold block" data-act="bookSave">${isNew ? 'Add to calendar' : 'Save changes'}</button>
     ${!isNew && bkForms(B).length ? `<h2>Forms for this job</h2>${bkForms(B).map(r => `<button type="button" class="item" data-act="bookForm" data-id="${r.id}"><div class="row sp"><span class="t">${esc(formName(r))}</span><span class="badge ${r.status}">${r.status}</span></div><div class="s">${esc(r.ref)} · ${ukDate(r.inspectionDate)}</div></button>`).join('')}` : ''}
+    ${!isNew && B.types.includes('other') ? `<button class="btn ${B.status === 'done' ? 'gold ' : ''}block" data-act="bookInvoice" style="margin-top:10px">${B.invId && invoices.some(x => x.id === B.invId) ? 'Open the invoice' : 'Invoice this job'}</button>` : ''}
     ${isNew ? '' : `<details class="more" style="margin-top:10px"><summary>More</summary>
       <button class="btn block" data-act="bookDone" style="margin-top:10px">${B.status === 'done' ? 'Mark as not done' : 'Mark as done'}</button>
       <div style="height:10px"></div><button class="btn block" data-act="bookIcs">Add to my phone’s calendar</button>
@@ -272,6 +273,24 @@ async function calAct(a, b) {
     case 'bookAuto': { ui.book.auto = !ui.book.auto; const y = window.scrollY; render(); window.scrollTo(0, y); return true; }
     case 'bookOpen': { const x = bookings.find(z => z.id === b.dataset.id); if (x) { ui.book = { ...x, types: [...(x.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); } return true; }
     case 'bookSave': { if (!bkSave()) return true; const B0 = ui.book, d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); return true; }
+    case 'bookInvoice': {
+      if (typeof CLOUD !== 'undefined' && CLOUD.locked()) { lockedMsg(); return true; }
+      if (!bkSave()) return true;
+      const B = ui.book; let inv = B.invId && invoices.find(x => x.id === B.invId);
+      if (!inv) {
+        const q = B.fromQuote && records.find(x => x.id === B.fromQuote);
+        if (q) inv = (q.qInv && invoices.find(x => x.id === q.qInv)) || invoiceFromQuote(q);
+        else {
+          const cu = customers.find(c => c.id === B.customerId);
+          inv = newInvoice(null);
+          inv.customerId = B.customerId || ''; inv.customer = { name: B.name || (cu && cu.name) || '', phone: B.phone || (cu && cu.phone) || '', email: B.email || (cu && cu.email) || '', billing: (cu && cu.billing) || '' };
+          inv.jobAddress = B.address || ''; inv.workDate = B.date || todayISO(); inv.lines = [{ d: bkLabel(B), q: '1', p: '' }];
+          persistInv(inv);
+        }
+        B.invId = inv.id; const k = bookings.findIndex(x => x.id === B.id); if (k >= 0) { bookings[k].invId = inv.id; bookings[k].updated = Date.now(); saveBookings(); syncAll(); }
+      }
+      ui.book = null; invGo(inv, 'invoices'); window.scrollTo(0, 0); return true;
+    }
     case 'bookDone': { ui.book.status = ui.book.status === 'done' ? 'booked' : 'done'; if (bkSave()) { toast(ui.book.status === 'done' ? 'Marked as done' : 'Marked as not done'); render(); } return true; }
     case 'bookDel': if (confirm('Delete this appointment?')) { deleteRemote('booking', ui.book.id); const fq = ui.book.fromQuote; bookings = bookings.filter(x => x.id !== ui.book.id); saveBookings(); if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } } syncAll(); toast('Appointment deleted'); bkBack(); } return true;
     case 'bookBack': bkBack(); return true;
