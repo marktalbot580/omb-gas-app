@@ -168,6 +168,7 @@ function bkValid(B, noClash) {
   if (B.types.includes('other') && !String(B.other || '').trim()) { toast('Type what the other job is'); return false; }
   if (!B.date || !B.time) { toast('Set the date and time'); return false; }
   if (!String(B.name || '').trim()) { toast('Add the customer’s name'); return false; }
+  if (B.status === 'done') return true;   // a finished job keeps the time it had
   if (B.auto) { const t = bkFreeSlot(B); if (t) B.time = t; return true; }   // auto schedule: take the first blank slot, Plan my day arranges the day later
   const s = toMin(B.time), e = s + (+B.mins || 60);
   const ov = bookings.find(x => x.id !== B.id && x.date === B.date && toMin(x.time) < e && s < toMin(x.time) + (+x.mins || 60));
@@ -213,7 +214,8 @@ function propContactHtml(cu, addr) {
 function bkStart() {
   const B = ui.book, types = B.types.filter(t => t !== 'other');
   if (!types.length) { toast('There is no form for “Other job”'); return; }
-  if (!bkSave()) return;
+  B.auto = false;   // the job is starting now, so it is no longer something Auto schedule should move
+  if (!bkSave(true)) return;
   let cu = customers.find(x => x.id === B.customerId);
   if (!cu) { cu = { id: uid(), name: B.name.trim(), phone: B.phone, email: B.email, billing: '', properties: [], updated: Date.now(), _dirty: true }; customers.unshift(cu); }
   const a = String(B.address || '').trim();

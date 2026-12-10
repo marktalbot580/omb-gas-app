@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v318';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v319';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1448,12 +1448,12 @@ const PREV = { gas: PREV_GAS, service: PREV_SVC, oil: PREV_OIL, legionella: PREV
 /* does this record already hold the appliance / system details that would be copied? */
 const prevHas = (x, t) => t === 'gas' ? (x.appliances || []).some(a => a.model || a.manufacturer) : t === 'legionella' ? !!(x.coldSupply || x.hotType) : t === 'aircon' ? !!(x.make || x.indoorModel || x.outdoorModel) : t === 'oiltank' ? !!(x.capacity || x.position) : !!(x.model || x.make);
 const pickKeys = (o, keys) => Object.fromEntries(keys.map(k => [k, (o && o[k]) || '']));
-function prevVisit(r) {
+function prevVisit(r, notToday) {
   const t = typeOf(r); if (!PREV[t]) return null;
   const addr = String(r.jobAddress || '').trim().toLowerCase(), nm = String(r.customer.name || '').trim().toLowerCase();
   if (!addr || (!r.customerId && !nm)) return null;
   const hasData = x => prevHas(x, t);
-  return records.filter(x => x.id !== r.id && typeOf(x) === t && String(x.jobAddress || '').trim().toLowerCase() === addr
+  return records.filter(x => x.id !== r.id && typeOf(x) === t && !(notToday && x.inspectionDate === r.inspectionDate) && String(x.jobAddress || '').trim().toLowerCase() === addr
     && ((r.customerId && x.customerId === r.customerId) || String(x.customer.name || '').trim().toLowerCase() === nm) && hasData(x))
     .sort((a, b) => String(b.inspectionDate).localeCompare(String(a.inspectionDate)) || (b.updated || 0) - (a.updated || 0))[0] || null;
 }
@@ -1471,7 +1471,7 @@ const prevBlank = r => { const t = typeOf(r); return !!PREV[t] && !prevHas(r, t)
 function autoPrev(r) {
   if (!r || settings.autoCopy === 'off') return false;
   if (isCom(r)) return comFromQuote(r);
-  if (!prevBlank(r) || !prevVisit(r)) return false;
+  if (!prevBlank(r) || !prevVisit(r, true)) return false;   // automatic filling only uses an earlier day, never another form done today
   applyPrev(r, true); return true;
 }
 /* a new boiler commissioning checklist: take the make, model and system type from the quote for the same job, or for the same customer and address */
@@ -1506,7 +1506,7 @@ function oilWarnFromMates(w) {
   w.warnFor = src.id; oilWarnPrefill(w, src); return true;
 }
 function applyPrev(r, auto) {
-  const p = prevVisit(r); if (!p) return;
+  const p = prevVisit(r, auto); if (!p) return;
   if (typeOf(r) === 'gas') {
     const n = Math.min(+p.applianceCount || 1, 4);
     r.applianceCount = String(n);
