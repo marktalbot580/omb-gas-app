@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v319';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v320';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1313,7 +1313,7 @@ function renderAdmin(v) {
     <h2>Everyone</h2>
     ${rows.map(r => `<div class="card"><div class="t" style="font-weight:700">${esc(r.email)}</div>
       <div class="small muted">${esc(state(r))}${r.confirmed ? '' : ' · email not confirmed'} · joined ${ukDate((r.created_at || '').slice(0, 10))}${r.last_active ? ' · last active ' + ukDate(r.last_active.slice(0, 10)) : ''}${r.last_sign_in ? ' · last sign-in ' + ukDate(r.last_sign_in.slice(0, 10)) : ''}${r.status === 'trialing' && !r.comped ? ' · trial ends ' + ukDate((r.trial_end || '').slice(0, 10)) : ''}</div>
-      <button class="btn block ${r.comped ? 'ghost' : ''}" style="margin-top:8px" data-act="adminComp" data-id="${r.user_id}" data-v="${r.comped ? '' : '1'}">${r.comped ? 'Remove free pass' : 'Give free pass'}</button>${r.comped || r.status === 'active' ? '' : `<button class="btn block" style="margin-top:8px" data-act="adminExtend" data-id="${r.user_id}">Extend trial by 14 days</button>`}</div>`).join('') || '<p class="muted">Nobody yet.</p>'}`}`;
+      <button class="btn block ${r.comped ? 'ghost' : ''}" style="margin-top:8px" data-act="adminComp" data-id="${r.user_id}" data-v="${r.comped ? '' : '1'}">${r.comped ? 'Remove free pass' : 'Give free pass'}</button>${r.comped || r.status === 'active' ? '' : `<button class="btn block" style="margin-top:8px" data-act="adminExtend" data-id="${r.user_id}">Extend trial by 14 days</button>`}<button class="btn block ghost" style="margin-top:8px;color:#e5645a;border-color:#e5645a" data-act="adminDelete" data-id="${r.user_id}" data-em="${esc(r.email)}">Delete this user</button></div>`).join('') || '<p class="muted">Nobody yet.</p>'}`}`;
 }
 function adminChartsHtml(A) {
   if (A.dailyErr) return `<h2>Graphs</h2><div class="notice">${esc(A.dailyErr)}</div>`;
@@ -3295,6 +3295,10 @@ document.addEventListener('click', async e => {
     case 'adminReload': ui.admin.rows = null; render(); adminLoad(); break;
     case 'adminComp': try { await CLOUD.rpc('admin_set_comped', { target: b.dataset.id, val: !!b.dataset.v }); toast(b.dataset.v ? 'Free pass given' : 'Free pass removed'); } catch (e) { toast(e.message); } adminLoad(); break;
     case 'adminExtend': try { await CLOUD.rpc('admin_extend_trial', { target: b.dataset.id, days: 14 }); toast('Trial extended by 14 days'); } catch (e) { toast(e.message); } adminLoad(); break;
+    case 'adminDelete': {
+      if (!confirm('Delete ' + b.dataset.em + '?\n\nThis erases their account and ALL of their customers, records, invoices and bookings. It cannot be undone.')) break;
+      try { await CLOUD.rpc('admin_delete_user', { target: b.dataset.id }); toast('User deleted'); } catch (e) { toast(/function .* not|does not exist|schema cache/i.test(e.message) ? 'Run the new database step first (v320-delete-user.sql)' : e.message); } adminLoad(); break;
+    }
     case 'adminCompEmail': { const em = (document.getElementById('adminEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { toast('Enter a valid email address'); break; } try { await CLOUD.rpc('admin_comp_email', { addr: em, val: true }); toast('Free pass saved for ' + em); document.getElementById('adminEmail').value = ''; } catch (e) { toast(e.message); } adminLoad(); break; }
     case 'syncNow': await syncAll(true); break;
     case 'billing': try { if (CLOUD.access().paid) await CLOUD.fn('portal'); else await CLOUD.fn('checkout'); } catch (e) { toast(e.message); } break;
