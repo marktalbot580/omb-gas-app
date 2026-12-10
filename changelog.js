@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v318', items: ['Fixed the button bar along the bottom (Today, Calendar, Customers, Sales, Tools) sometimes disappearing on iPhone. It now only hides while you are typing in a box.'] },
   { v: 'v317', items: ['Calendar: fixed the Today, Week and Month buttons not working once you had opened Due. They now take you back to the calendar.'] },
   { v: 'v316', items: ['Calendar: tapping Invoice this job no longer asks if you want to book over another appointment. It only asks if you have changed the time.'] },
   { v: 'v315', items: ['Calendar: an Other job appointment now has an Invoice this job button. It fills in the customer, address and job name for you (or the priced lines from the quote if the job came from a quote). Once made, the button changes to Open the invoice.'] },

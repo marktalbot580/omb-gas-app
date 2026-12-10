@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v317';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v318';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -3809,11 +3809,12 @@ const deleteRemote = (kind, id) => CLOUD.del(kind, id);
   const vv = window.visualViewport;
   if (vv) {
     const onVV = () => {
-      const kb = window.innerHeight - vv.height - vv.offsetTop > 120;
+      const kb = isField(document.activeElement) && window.innerHeight - vv.height - vv.offsetTop > 120;   // only while a box is being typed in, so Safari's toolbar moving can't hide the button bar
       document.body.classList.toggle('kb', kb);
       if (kb) reveal();
     };
     vv.addEventListener('resize', onVV); vv.addEventListener('scroll', onVV);
+    document.addEventListener('focusout', () => setTimeout(onVV, 150));
   }
 })();
 
