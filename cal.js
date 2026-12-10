@@ -61,8 +61,10 @@ const bkOn = date => bookings.filter(b => b.date === date).sort((a, b) => toMin(
 const bkClash = b => b.status !== 'done' ? bookings.find(x => x.id !== b.id && x.status !== 'done' && !(b.auto && x.auto && x.time === b.time) && x.date === b.date && toMin(x.time) < toMin(b.time) + (+b.mins || 60) && toMin(b.time) < toMin(x.time) + (+x.mins || 60)) : null;
 function bkItem(b, withDate) {
   const cl = bkClash(b);
-  return `<button type="button" class="item" data-act="bookOpen" data-id="${b.id}"><div class="row sp"><span class="t">${withDate ? esc(dayShort(b.date)) + ' · ' : ''}${esc(b.time)}–${esc(bkEnd(b))} · ${esc(b.name || 'No name')}</span>${b.status === 'done' ? '<span class="badge complete">done</span>' : cl ? '<span class="badge overdue">clash</span>' : ''}</div>
+  const mv = withDate ? '' : (typeof bkMoveBtns === 'function' ? bkMoveBtns(b) : '');
+  const html = `<button type="button" class="item" data-act="bookOpen" data-id="${b.id}"><div class="row sp"><span class="t">${withDate ? esc(dayShort(b.date)) + ' · ' : ''}${esc(b.time)}–${esc(bkEnd(b))} · ${esc(b.name || 'No name')}</span>${b.status === 'done' ? '<span class="badge complete">done</span>' : cl ? '<span class="badge overdue">clash</span>' : ''}</div>
     <div class="s">${esc(bkLabel(b))}</div>${!cl && b.auto && b.status !== 'done' && bookings.some(x => x.id !== b.id && x.auto && x.status !== 'done' && x.date === b.date && x.time === b.time) ? '<div class="s" style="color:var(--mut)">Auto schedule: Plan my day will set the time the day before.</div>' : ''}${cl ? `<div class="s" style="color:var(--bad);font-weight:700">Clashes with ${esc(cl.name || 'another appointment')} at ${esc(cl.time)}</div>` : ''}${b.address ? `<div class="s">${esc(addrFirst(b.address))}</div>` : ''}</button>`;
+  return mv ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${html}</div>${mv}</div>` : html;
 }
 function calGrid(sel, month) {
   const [y, m] = month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = new Date(y, m, 0).getDate(), t = localISO();
@@ -134,7 +136,7 @@ function renderBook(v) {
     ${B.types.includes('other') ? `<div class="card"><label class="f"><span>What is the other job?</span><input data-bk="other" value="${esc(B.other || '')}" placeholder="For example: bathroom install" autocomplete="off"></label>
       ${calJobs().length ? `<div class="seg wrap">${calJobs().map((j, i) => `<button type="button" data-act="bookOther" data-i="${i}" class="${(B.other || '') === j ? 'on' : ''}">${esc(j)}</button>`).join('')}</div>` : ''}</div>` : ''}
     <h2>When</h2>
-    <div class="card">${f('date', 'Date', { type: 'date' })}${f('time', 'Start time', { type: 'time' })}
+    <div class="card">${f('date', 'Date', { type: 'date' })}${B.auto ? f('time', 'Start time (set for you by Auto schedule)', { type: 'time' }).replace('<input', '<input disabled style="opacity:.45"') : f('time', 'Start time', { type: 'time' })}
       <button type="button" class="item tog ${B.auto ? 'on' : ''}" data-act="bookAuto" style="margin-top:2px"><span class="box"></span><span><span class="t">Auto schedule</span><span class="s" style="display:block">Let Plan my day choose the time for this job. Leave it unticked if the customer has agreed a fixed time.</span></span></button>
       <label class="f"><span>How long</span><select data-bk="mins">${[['30', '30 minutes'], ['45', '45 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours'], ['240', '4 hours'], ['480', 'All day']].map(([m, l]) => `<option value="${m}" ${String(B.mins) === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <h2>Customer</h2>

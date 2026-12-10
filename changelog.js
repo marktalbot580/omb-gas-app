@@ -1,5 +1,7 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v322', items: ['Calendar: when Auto schedule is ticked on an appointment, the start time is greyed out and cannot be changed, because the app sets it for you. Untick Auto schedule to type your own time.'] },
+  { v: 'v321', items: ['Today and the calendar week: up and down arrows beside each job to change the order of the day. The times update by themselves, using the drive time from the previous address. A job you move is taken off Auto schedule so it stays where you put it.'] },
   { v: 'v320', items: ['Administrator functions updated.'] },
   { v: 'v319', items: ['Fixed a job going back to its first time slot (for example 8am) when you start or finish it while Auto schedule is on. A job you have started or finished now keeps its time.', 'A new form is no longer filled in from another form for the same customer and address done earlier the same day. It only copies from a previous visit on an earlier day.'] },
   { v: 'v318', items: ['Fixed the button bar along the bottom (Today, Calendar, Customers, Sales, Tools) sometimes disappearing on iPhone. It now only hides while you are typing in a box.'] },

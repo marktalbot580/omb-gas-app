@@ -67,7 +67,7 @@ function todayHtml0() {
       ${(nx.types || []).some(k => k !== 'other') ? `<button type="button" class="btn gold block" data-act="todayStart" data-id="${nx.id}">Start the forms</button><button type="button" class="btn block" data-act="bookOpen" data-id="${nx.id}">Open the job</button>` : `<button type="button" class="btn gold block" data-act="bookOpen" data-id="${nx.id}">Open the job</button>`}</div>` : (calOn() && settings.calHome !== 'off' ? `<div class="line" style="justify-content:space-between"><span class="muted">Nothing booked in today.</span><button type="button" class="btn" data-act="bookNew" data-d="${t}">+ Appointment</button></div>` : '')}
     ${rest.length ? `<div class="sechead"><h2>Later today</h2>${stops.length >= 2 ? `<button type="button" class="btn" data-act="routeOpen">Route · ${stops.length} stops</button>` : ''}</div>
       <div class="tl">${rest.map((b, i) => { const prev = i ? rest[i - 1] : nx, h = prev && prev.address && b.address && typeof pairGet === 'function' && pcOf(prev.address) && pcOf(b.address) ? (pcOf(prev.address) === pcOf(b.address) ? { mins: 0 } : pairGet(pcOf(prev.address), pcOf(b.address))) : null;
-        return `${h ? `<div class="tlgap">&#8595; ${h.mins ? 'about ' + h.mins + ' mins drive' : 'same postcode'}</div>` : ''}<button type="button" class="line tlrow" data-act="bookOpen" data-id="${b.id}"><b class="tltime">${esc(b.time)}</b><span class="main"><b>${esc(b.name || 'No name')}</b><span>${esc(bkLabel(b))}</span></span>${tagFor(b)}</button>`; }).join('')}</div>` : (stops.length >= 2 ? `<div class="sechead"><h2>Today</h2><button type="button" class="btn" data-act="routeOpen">Route · ${stops.length} stops</button></div>` : '')}
+        return `${h ? `<div class="tlgap">&#8595; ${h.mins ? 'about ' + h.mins + ' mins drive' : 'same postcode'}</div>` : ''}<div style="display:flex;gap:8px;align-items:center"><button type="button" class="line tlrow" data-act="bookOpen" data-id="${b.id}" style="flex:1;min-width:0"><b class="tltime">${esc(b.time)}</b><span class="main"><b>${esc(b.name || 'No name')}</b><span>${esc(bkLabel(b))}</span></span>${tagFor(b)}</button>${bkMoveBtns(b)}</div>`; }).join('')}</div>` : (stops.length >= 2 ? `<div class="sechead"><h2>Today</h2><button type="button" class="btn" data-act="routeOpen">Route · ${stops.length} stops</button></div>` : '')}
     ${soon.length ? `<div class="sechead"><h2>Due this week</h2>${remCount() > soon.length ? `<button type="button" class="btn" data-act="remOpen">See all (${remCount()})</button>` : ''}</div>
       ${soon.slice(0, 3).map(x => `<button type="button" class="line" data-act="remOpen"><span class="main"><b>${esc(x.name || 'No name')}</b><span>${esc(REM_WHAT[x.t] || '')}</span></span><span class="tag ${x.days <= 0 ? 'bad' : 'warn'}"><i></i>${x.days < 0 ? -x.days + ' days late' : x.days === 0 ? 'Today' : x.days + (x.days === 1 ? ' day' : ' days')}</span></button>`).join('')}` : ''}
     ${!soon.length && remCount() ? `<button type="button" class="btn block" data-act="remOpen" style="margin-top:12px">Annual checks due (${remCount()})</button>` : ''}
@@ -532,3 +532,40 @@ document.addEventListener('click', e => {
   }, { passive: true });
   document.addEventListener('touchcancel', reset, { passive: true });
 })();
+
+
+/* ---------- up and down arrows: change the order of a day's jobs, and the times follow (drive time from the previous address) ---------- */
+const bkDay = b => bookings.filter(x => x.date === b.date && x.status !== 'done').sort((p, q) => toMin(p.time) - toMin(q.time) || String(p.id).localeCompare(String(q.id)));
+function bkMoveBtns(b) {
+  if (!b || b.status === 'done') return '';
+  const d = bkDay(b); if (d.length < 2) return '';
+  const i = d.findIndex(x => x.id === b.id), st = 'min-width:48px;min-height:44px;padding:8px 12px;font-size:18px';
+  return `<div style="display:flex;flex-direction:column;gap:6px;flex:none"><button type="button" class="btn" style="${st}" data-act="bookMove" data-id="${b.id}" data-dir="-1" aria-label="Move earlier" ${i <= 0 ? 'disabled' : ''}>&#9650;</button><button type="button" class="btn" style="${st}" data-act="bookMove" data-id="${b.id}" data-dir="1" aria-label="Move later" ${i >= d.length - 1 ? 'disabled' : ''}>&#9660;</button></div>`;
+}
+let _moving = false;
+async function bkMove(id, dir) {
+  if (_moving) return; const b = bookings.find(x => x.id === id); if (!b) return;
+  const day = bkDay(b), i = day.findIndex(x => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= day.length) return;
+  _moving = true; toast('Reordering…');
+  try {
+    const seq = day.slice(); [seq[i], seq[j]] = [seq[j], seq[i]];
+    const lo = Math.min(i, j), hi = Math.max(i, j); let cur = toMin(day[lo].time), prev = null, failed = false;
+    for (let k = lo; k < seq.length; k++) {
+      const x = seq[k], len = +x.mins || 60; let start;
+      if (k === lo) start = cur;
+      else {
+        let drive = 0;
+        const a = pcOf(prev.address), c = pcOf(x.address);
+        if (a && c && a !== c) { try { drive = (await planLeg(a, c)).mins; } catch (e) { failed = true; } }
+        const need = ceil5(toMin(prev.time) + (+prev.mins || 60) + drive);
+        start = k <= hi ? need : Math.max(toMin(x.time), need);   // the two swapped jobs are set exactly; later jobs only move if they would now overlap
+        if (k > hi && start === toMin(x.time)) { prev = x; continue; }
+      }
+      x.time = hhmm(start); x.auto = false; x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); prev = x;
+    }
+    saveBookings(); if (typeof syncAll === 'function') syncAll();
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+    toast(failed ? 'Moved. Drive times were not available, so the jobs are back to back' : 'Moved. Times updated with the drive between jobs');
+  } finally { _moving = false; }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="bookMove"]'); if (!b || b.disabled) return; e.stopImmediatePropagation(); e.preventDefault(); bkMove(b.dataset.id, +b.dataset.dir); }, true);
