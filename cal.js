@@ -163,7 +163,7 @@ function bkFreeSlot(B) {
   for (let t = start; t + len <= 22 * 60; t += 15) if (!day.some(x => toMin(x.time) < t + len && t < toMin(x.time) + (+x.mins || 60))) return fmt(t);
   return '';
 }
-function bkValid(B) {
+function bkValid(B, noClash) {
   if (!B.types.length) { toast('Choose what the job is'); return false; }
   if (B.types.includes('other') && !String(B.other || '').trim()) { toast('Type what the other job is'); return false; }
   if (!B.date || !B.time) { toast('Set the date and time'); return false; }
@@ -171,11 +171,11 @@ function bkValid(B) {
   if (B.auto) { const t = bkFreeSlot(B); if (t) B.time = t; return true; }   // auto schedule: take the first blank slot, Plan my day arranges the day later
   const s = toMin(B.time), e = s + (+B.mins || 60);
   const ov = bookings.find(x => x.id !== B.id && x.date === B.date && toMin(x.time) < e && s < toMin(x.time) + (+x.mins || 60));
-  if (ov && !confirm('You already have ' + (ov.name || 'an appointment') + ' at ' + ov.time + '. Book this one anyway?')) return false;
+  if (ov && !noClash && !confirm('You already have ' + (ov.name || 'an appointment') + ' at ' + ov.time + '. Book this one anyway?')) return false;
   return true;
 }
-function bkSave() {
-  const B = ui.book; if (!bkValid(B)) return false;
+function bkSave(noClash) {
+  const B = ui.book; if (!bkValid(B, noClash)) return false;
   { const cu = customers.find(x => x.id === B.customerId), ad = String(B.address || '').trim(); if (cu && ad && !(cu.properties || []).includes(ad)) { (cu.properties = (cu.properties || []).filter(Boolean)).push(ad); cu.updated = Date.now(); cu._dirty = true; saveCustomers(); } }
   B.updated = Date.now(); const i = bookings.findIndex(x => x.id === B.id);
   if (i >= 0) bookings[i] = { ...B }; else bookings.push({ ...B });
@@ -275,7 +275,8 @@ async function calAct(a, b) {
     case 'bookSave': { if (!bkSave()) return true; const B0 = ui.book, d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); return true; }
     case 'bookInvoice': {
       if (typeof CLOUD !== 'undefined' && CLOUD.locked()) { lockedMsg(); return true; }
-      if (!bkSave()) return true;
+      const was = bookings.find(x => x.id === ui.book.id), same = was && was.date === ui.book.date && was.time === ui.book.time && (+was.mins || 60) === (+ui.book.mins || 60);   // only ask about a clash if the time has changed
+      if (!bkSave(same)) return true;
       const B = ui.book; let inv = B.invId && invoices.find(x => x.id === B.invId);
       if (!inv) {
         const q = B.fromQuote && records.find(x => x.id === B.fromQuote);
