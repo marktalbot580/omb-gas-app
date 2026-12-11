@@ -111,9 +111,10 @@ function newBook(o) {
 function bkForms(B) {
   const ids = new Set(B.recIds || []); if (B.fromQuote) ids.add(B.fromQuote);
   let list = records.filter(r => ids.has(r.id));
-  if (!list.length && B.date && (B.customerId || B.name)) {
+  if (!list.length && B.status === 'done' && B.date && (B.customerId || B.name)) {   // only finished older appointments, and never forms another appointment already owns
+    const owned = new Set(); bookings.forEach(x => { if (x.id !== B.id) { (x.recIds || []).forEach(i => owned.add(i)); if (x.fromQuote) owned.add(x.fromQuote); } });
     const nm = String(B.name || '').trim().toLowerCase(), want = (B.types || []).filter(t => t !== 'other');
-    list = records.filter(r => r.inspectionDate === B.date && (B.customerId ? r.customerId === B.customerId : String((r.customer || {}).name || '').trim().toLowerCase() === nm) && (!want.length || want.includes(typeOf(r))));
+    list = records.filter(r => !owned.has(r.id) && r.inspectionDate === B.date && (B.customerId ? r.customerId === B.customerId : String((r.customer || {}).name || '').trim().toLowerCase() === nm) && (!want.length || want.includes(typeOf(r))));
   }
   return list;
 }

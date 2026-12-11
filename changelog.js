@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v323', items: ['Calendar: a job with no forms yet no longer shows forms that belong to another appointment for the same customer on the same day. Moving jobs up and down never changes which forms belong to which job.'] },
   { v: 'v322', items: ['Calendar: when Auto schedule is ticked on an appointment, the start time is greyed out and cannot be changed, because the app sets it for you. Untick Auto schedule to type your own time.'] },
   { v: 'v321', items: ['Today and the calendar week: up and down arrows beside each job to change the order of the day. The times update by themselves, using the drive time from the previous address. A job you move is taken off Auto schedule so it stays where you put it.'] },
   { v: 'v320', items: ['Administrator functions updated.'] },
