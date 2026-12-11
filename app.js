@@ -10,7 +10,7 @@ const LS = {
   get(k, d) { if (OMBSTORE.has(k)) return OMBSTORE.get(k, d); try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
   set(k, v) { if (OMBSTORE.has(k)) return OMBSTORE.set(k, v); try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Storage full – sync and clear old records'); } }
 };
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };   // the date on the engineer's own clock (not UTC, which is a day behind just after midnight in summer)
 const plusYear = iso => { const d = new Date(iso + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
 const ukDate = iso => iso ? iso.split('-').reverse().join('/') : '';
 const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v323';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v324';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -3286,7 +3286,7 @@ document.addEventListener('click', async e => {
     case 'forceUpdate': forceUpdate(); break;
     case 'expAll': exportBackup(); break;
     case 'expZip': ZB.exportZip(); break;
-    case 'bkLater': { const d = new Date(); d.setDate(d.getDate() + 7); bkSet({ snooze: d.toISOString().slice(0, 10) }); render(); break; }
+    case 'bkLater': { const d = new Date(); d.setDate(d.getDate() + 7); bkSet({ snooze: localISO(d) }); render(); break; }
     case 'installApp': if (_installEvt) { _installEvt.prompt(); try { await _installEvt.userChoice; } catch (e) { } _installEvt = null; render(); } instPopClose(); break;
     case 'laterInstall': LS.set('omb_instsnooze', Date.now() + 3 * 864e5); instPopClose(); break;
     case 'neverInstall': LS.set('omb_noinstall', true); instPopClose(); render(); break;
