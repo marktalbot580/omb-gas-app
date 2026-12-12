@@ -541,3 +541,6 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 #mnPrint .mntick span{margin:0;color:var(--txt);font-size:16px}
 #mnPrint .gate-card{max-height:92vh;overflow:auto}
 @media (max-width:520px){#view .row.mndates{flex-direction:column;gap:0;align-items:stretch}}
+.mnaddtype{margin-top:8px}
+.mnnew{margin-top:8px;gap:8px}.mnnew input{flex:1;min-width:0}.mnnew .btn{flex:none}
+.mntype{align-items:center;gap:10px;margin-top:8px}.mntype span{min-width:0;overflow-wrap:anywhere}

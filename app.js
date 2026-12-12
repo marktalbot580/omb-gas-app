@@ -1115,6 +1115,7 @@ function renderSettings(v) {
       <p class="small muted" style="margin-top:-6px">The first day of your company’s tax / accounting year (6 April for sole traders; a company can be different). Used for “This tax year” and “Last tax year” in Invoice print options.</p>
       ${f('invFooter', 'Message at the bottom of invoices', { area: true })}
     </div>
+    ${window.expTypeSettings ? expTypeSettings() : ''}
     <h2>Bank details (printed on invoices)</h2>
     <div class="card">
       <p class="small muted" style="margin-top:0">Anything filled in here is printed on unpaid invoices so the customer can pay by bank transfer, using the invoice number as the payment reference. Leave blank to print nothing.</p>

@@ -125,7 +125,7 @@ const HELP = [
 
   { t: 'Receipts, ledger and your accountant', k: 'money expense receipt photo spend cost ledger accountant send export spreadsheet tax year vat materials fuel tools',
     h: `<p>Tap <b>Money</b> on the bottom bar.</p>
-<p><b>Add a receipt:</b> tap <b>Expenses</b>, then <b>+ Add receipt</b>. Take a photo, type the total, tap what it was, then <b>Save receipt</b>. It works with no signal. You can add the shop, how you paid and which job it was for.</p>
+<p><b>Add a receipt:</b> tap <b>Expenses</b>, then <b>+ Add receipt</b>. Take a photo, type the total, tap what it was, then <b>Save receipt</b>. Tap <b>+ Add type</b> to make your own, such as Parking; remove them in Settings → Money. It works with no signal. You can add the shop, how you paid and which job it was for.</p>
 <p><b>Ledger:</b> money in and money out, by month or by tax year, with a running total. Money in comes from payments recorded on your invoices, so mark invoices paid to keep it right. It is not your bank balance.</p>
 <p><b>Print:</b> tap <b>Accountant</b>, then <b>Print for accountant</b>. Pick the dates, tick <b>Invoices</b>, <b>Expenses list</b> and <b>Receipt photos</b> (any mix), tap <b>Make the printout</b>. You get one PDF, then tap <b>Print</b>, <b>Email PDF</b> or <b>Download PDF</b>.</p>
 <p><b>Send to accountant:</b> on the <b>Accountant</b> tab, pick the dates, tap <b>Make the files</b>, then <b>Send them</b>. You get a spreadsheet of money in and out, and your receipt photos in one PDF with matching numbers. On a laptop, the files download and you attach them to the email.</p>` },

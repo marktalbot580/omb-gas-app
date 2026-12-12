@@ -7,6 +7,21 @@
   const CATS = ['Materials', 'Fuel', 'Tools', 'Other'], MAX_PHOTOS = 3, MAX_PX = 1600;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad = n => String(n).padStart(2, '0');
+  /* your own types sit between the built-in ones and Other; a receipt keeps its type even if you later remove it */
+  const ownTypes = () => Array.isArray(settings.expTypes) ? settings.expTypes : [];
+  const allTypes = cur => { const l = [...CATS.slice(0, -1), ...ownTypes()]; if (cur && cur !== 'Other' && !l.includes(cur)) l.push(cur); return l.concat('Other'); };
+  function addType() {
+    const box = document.getElementById('mnType'), typed = (box ? box.value : '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!typed) { toast('Type a name first'); return; }
+    let name = allTypes().find(t => t.toLowerCase() === typed.toLowerCase());
+    if (!name) { name = typed[0].toUpperCase() + typed.slice(1); settings.expTypes = [...ownTypes(), name]; saveSettings(); }
+    ui.exp.cat = name; ui.mnAdding = false; keep(ui.exp);
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  }
+  window.expTypeSettings = () => `<h2>Receipt types</h2>
+    <div class="card"><p class="small muted" style="margin-top:0">Materials, Fuel, Tools and Other are always there. Add your own with <b>+ Add type</b> when you add a receipt.</p>
+      ${ownTypes().map((t, i) => `<div class="row sp mntype"><span>${esc(t)}</span><button type="button" class="btn danger" data-mn="typeRm" data-i="${i}">Remove</button></div>`).join('')}</div>`;
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'mnType') { ev.preventDefault(); if (!locked()) addType(); } });
   const amt = e => r2(Math.max(numOf(e.total), 0));
   const shortDate = iso => iso ? +iso.slice(8, 10) + ' ' + MONTHS[+iso.slice(5, 7) - 1].slice(0, 3) : '';
   const locked = () => { if (CLOUD.locked()) { lockedMsg(); return true; } return false; };
@@ -96,18 +111,20 @@
     e.updated = Date.now(); saveExpenses();
     clearTimeout(syncT); syncT = setTimeout(() => syncAll(), 2500);
   }
-  function openExp(e) { ui.exp = e; ui.view = 'expEdit'; render(); window.scrollTo(0, 0); }
+  function openExp(e) { ui.mnAdding = false; ui.exp = e; ui.view = 'expEdit'; render(); window.scrollTo(0, 0); }
   window.renderExpEdit = function (v) {
     const e = ui.exp, ph = e.photos || [], vat = settings.vatReg === 'Yes' || e.vat;
     const names = [...new Set(expenses.map(x => (x.supplier || '').trim()).filter(Boolean))].sort();
-    const seg = (key, opts, cls) => `<div class="seg ${cls || ''}">${opts.map(o => `<button type="button" class="${e[key] === o ? 'on' : ''}" data-mn="pick" data-k="${key}" data-v="${o}">${o}</button>`).join('')}</div>`;
+    const seg = (key, opts, cls) => `<div class="seg ${cls || ''}">${opts.map(o => `<button type="button" class="${e[key] === o ? 'on' : ''}" data-mn="pick" data-k="${key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
     v.innerHTML = `<h1>${stored(e) ? 'Receipt' : 'Add receipt'}</h1>
       ${ph.length ? `<div class="phs">${ph.map(id => `<div class="ph-i"><img data-pid="${id}" data-mn="zoom" alt="Receipt photo"><button type="button" data-mn="photoRm" data-pid="${id}" aria-label="Remove photo">✕</button></div>`).join('')}</div>` : ''}
       ${ph.length < MAX_PHOTOS ? `<div class="row ph-btns mnshot">
           <label class="btn grow ph-add ${ph.length ? '' : 'gold'}">📷 ${ph.length ? 'Another photo' : 'Take photo'}<input type="file" accept="image/*" capture="environment" hidden data-xphoto></label>
           <label class="btn grow ph-add">🖼 Choose photo<input type="file" accept="image/*" multiple hidden data-xphoto></label></div>` : ''}
       <label class="f"><span>Total (£)</span><input data-x="total" inputmode="decimal" autocomplete="off" value="${esc(e.total || '')}" placeholder="0.00"></label>
-      <div class="f"><span>What was it?</span>${seg('cat', CATS, 'mcats')}</div>
+      <div class="f"><span>What was it?</span>${seg('cat', allTypes(e.cat), 'mcats')}
+        ${ui.mnAdding ? '<div class="row mnnew"><input id="mnType" maxlength="20" placeholder="e.g. Parking" autocomplete="off" autocapitalize="sentences" aria-label="Name of the new type"><button type="button" class="btn gold" data-mn="typeAdd">Add</button></div>'
+          : '<button type="button" class="btn block ghost mnaddtype" data-mn="typeNew">+ Add type</button>'}</div>
       <label class="f"><span>Shop or supplier</span><input data-x="supplier" list="mnSuppliers" autocomplete="off" autocapitalize="words" value="${esc(e.supplier || '')}"></label>
       <datalist id="mnSuppliers">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <label class="f"><span>Date on the receipt</span>${dateInp('data-x="date"', e.date)}</label>
@@ -373,7 +390,7 @@
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-mn]'); if (!b) return;
     const a = b.dataset.mn;
-    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del'].includes(a)) return;   // the manuals tool uses data-mn too
+    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm'].includes(a)) return;   // the manuals tool uses data-mn too
     ev.stopImmediatePropagation();
     if (a === 'add') { if (!locked()) openExp({ id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
     else if (a === 'open') { const e = expenses.find(x => x.id === b.dataset.id); if (e) openExp(e); }
@@ -384,6 +401,12 @@
     else if (a === 'print') printSheet();
     else if (a === 'zoom') { if (b.src) zoom(b.src); }
     else if (locked()) return;
+    else if (a === 'typeNew') { ui.mnAdding = true; const y = window.scrollY; render(); window.scrollTo(0, y); document.getElementById('mnType').focus(); }
+    else if (a === 'typeAdd') addType();
+    else if (a === 'typeRm') {
+      const name = ownTypes()[+b.dataset.i]; if (!name || !confirm(`Remove “${name}”? Receipts already saved keep it.`)) return;
+      settings.expTypes = ownTypes().filter(t => t !== name); saveSettings(); const y = window.scrollY; render(); window.scrollTo(0, y);
+    }
     else if (a === 'pick') { ui.exp[b.dataset.k] = b.dataset.v; keep(ui.exp); b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }
     else if (a === 'photoRm') { if (!confirm('Remove this photo?')) return; ui.exp.photos = ui.exp.photos.filter(x => x !== b.dataset.pid); PH.dropAll([b.dataset.pid]); keep(ui.exp); render(); }
     else if (a === 'done') {
