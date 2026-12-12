@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v325', items: ['What’s new now has a Back button at the top, so you don’t have to scroll to the bottom to leave.'] },
   { v: 'v324', items: ['Fixed: just after midnight in the summer, new forms and the calendar could pick yesterday as today. They now always use the date on your phone.'] },
   { v: 'v323', items: ['Calendar: a job with no forms yet no longer shows forms that belong to another appointment for the same customer on the same day. Moving jobs up and down never changes which forms belong to which job.'] },
   { v: 'v322', items: ['Calendar: when Auto schedule is ticked on an appointment, the start time is greyed out and cannot be changed, because the app sets it for you. Untick Auto schedule to type your own time.'] },

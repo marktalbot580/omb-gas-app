@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v324';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v325';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1000,7 +1000,7 @@ function newsBanner() {
 }
 function renderNews(v) {
   nsSet();
-  v.innerHTML = `<h1>What’s new</h1><p class="small muted" style="margin-top:0">You are on <b>${APP_VERSION}</b>.</p>${newsHtml()}<button class="btn block ghost" data-act="helpBack">Back</button>`;
+  v.innerHTML = `<button class="btn block ghost" data-act="helpBack">Back</button><h1>What’s new</h1><p class="small muted" style="margin-top:0">You are on <b>${APP_VERSION}</b>.</p>${newsHtml()}<button class="btn block ghost" data-act="helpBack">Back</button>`;
 }
 /* ---------- feedback: faults, suggestions, questions ---------- */
 const FB_KEY = 'omb_fbq';
