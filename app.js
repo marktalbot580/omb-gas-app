@@ -924,7 +924,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v336';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v337';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -2573,7 +2573,8 @@ const SVC_PRICE = { gas: 'priceGas', service: 'priceSvc', legionella: 'priceLeg'
 const INV_DESC = { gas: 'Landlord gas safety check and record', service: 'Gas boiler service', legionella: 'Legionella risk assessment', aircon: 'Air conditioning commissioning', commission: 'Boiler commissioning', oil: 'Oil boiler service', oiltank: 'Oil tank check', oilcomp: 'Oil heating installation', oillord: 'Landlord oil installation check and record' };
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const priceStr = v => (numOf(v) > 0 ? numOf(v).toFixed(2) : '');
-const invStatus = i => (i.paid ? 'paid' : i.due && i.due < todayISO() ? 'overdue' : 'unpaid');
+const nothingOwed = i => { const T = invTotals(i); return T.received > 0 && T.balance <= 0; };
+const invStatus = i => (i.paid ? 'paid' : i.due && i.due < todayISO() && !nothingOwed(i) ? 'overdue' : 'unpaid');
 const markSent = inv => { if (inv && !inv.sent) { inv.sent = Date.now(); persistInv(inv); } };
 const invForVisit = m => invoices.find(i => (i.recIds || []).some(id => m.some(r => r.id === id)));
 /* "Invoice not required" (a favour, a free job): flagged on the visit's records, any invoice is deleted, and the job just shows as complete */

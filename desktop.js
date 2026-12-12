@@ -43,7 +43,7 @@
       day.innerHTML = lanes(week[n]).map(({ b, s, e, lane, of }) => {
         const clash = bkClash(b), label = `${b.time}–${bkEnd(b)} · ${b.name || 'No name'}`;
         return `<button type="button" class="wkjob ${(b.mins || 60) < 45 ? 'short ' : ''}${b.status === 'done' ? 'done' : clash ? 'clash' : 'drag'}" ${b.status === 'done' ? '' : 'draggable="true"'} data-act="bookOpen" data-id="${b.id}" title="${esc(label + ' · ' + bkLabel(b) + (clash ? ' · Clashes with ' + (clash.name || 'another job') : ''))}"
-          style="top:${(s - from * 60) / 60 * HOUR}px;height:${(e - s) / 60 * HOUR - 2}px;left:${lane / of * 100}%;width:calc(${100 / of}% - 2px)"><b>${esc(b.time)}</b> ${esc(b.name || 'No name')}<small>${esc(bkLabel(b))}${b.status === 'done' ? ' · done' : clash ? ' · clash' : ''}</small></button>`;
+          style="top:${(s - from * 60) / 60 * HOUR}px;height:${(Math.min(e, to * 60) - s) / 60 * HOUR - 2}px;left:${lane / of * 100}%;width:calc(${100 / of}% - 2px)"><b>${esc(b.time)}</b> ${esc(b.name || 'No name')}<small>${esc(bkLabel(b))}${b.status === 'done' ? ' · done' : clash ? ' · clash' : ''}</small></button>`;
       }).join('');
       col.append(head, day); board.append(col);
     });
@@ -74,6 +74,7 @@
     const before = { ...b };
     Object.assign(b, { date, time, auto: false, etaAt: 0, remindedAt: 0, updated: Date.now() });
     bkFlag(b, before);
+    if (b.fromQuote && before.date !== date) { const q = records.find(z => z.id === b.fromQuote); if (q) { q.qBooked = date; persistRec(q); } }
     saveBookings(); syncAll();
     if ((ui.calMode || '') === 'month') { const c = calState(); c.d = date; c.m = date.slice(0, 7); }
     const y = window.scrollY; render(); window.scrollTo(0, y);

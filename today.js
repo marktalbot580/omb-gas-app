@@ -25,7 +25,7 @@ function minsText(b) {
   if (d > 90) return 'in ' + Math.round(d / 60) + ' hours'; if (d > 1) return 'in ' + d + ' min'; if (d >= -(+b.mins || 60)) return 'now'; return 'earlier today';
 }
 const daysLate = i => Math.max(0, Math.round((Date.parse(todayISO()) - Date.parse(i.due)) / 864e5));
-const overdueInvs = () => invoices.filter(i => !i.paid && i.due && i.due < todayISO()).sort((a, b) => a.due.localeCompare(b.due));
+const overdueInvs = () => invoices.filter(i => !i.paid && i.due && i.due < todayISO() && !nothingOwed(i)).sort((a, b) => a.due.localeCompare(b.due));
 const owedLate = () => overdueInvs().reduce((a, i) => a + invTotals(i).balance, 0);
 const dueSoon = () => { try { return remItems().filter(x => x.days <= 7); } catch (e) { return []; } };
 function setupItems() {
@@ -136,7 +136,8 @@ document.addEventListener('click', async e => {
   if (how === 'paidEarlier') { chaseQ = []; i.paid = true; i.paidDate = todayISO(); persistInv(i); if (bg) bg.remove(); if (typeof invGo === 'function') invGo(i, 'invoices'); toast('Marked as paid – set the date paid under Dates'); return; }
   if (how === 'paid') { i.paid = true; i.paidDate = todayISO(); persistInv(i); if (bg) bg.remove(); toast('Marked as paid'); if (ui.view === 'home' || ui.view === 'invoices') render(); chaseAdvance(i.id); return; }
   if (how === 'mail') { if (bg) bg.remove(); if (await invRemind(i)) { i.chases = (i.chases || 0) + 1; persistInv(i); if (ui.view === 'home' || ui.view === 'invoices') render(); chaseAdvance(i.id); } else chaseQ = []; return; }
-  const url = how === 'sms' ? 'sms:' + ph + '?&body=' + encodeURIComponent(text) : 'https://wa.me/' + ph.replace(/^\+/, '').replace(/^0/, '44') + '?text=' + encodeURIComponent(text);
+  const body = text.replace(/ ?I have attached a copy\./, '');   // a text or WhatsApp opened this way carries no file
+  const url = how === 'sms' ? 'sms:' + ph + '?&body=' + encodeURIComponent(body) : 'https://wa.me/' + ph.replace(/^\+/, '').replace(/^0/, '44') + '?text=' + encodeURIComponent(body);
   chaseMark(i); if (bg) bg.remove();
   const el = document.createElement('a'); el.href = url; if (how === 'wa') el.target = '_blank'; el.rel = 'noopener'; document.body.appendChild(el); el.click(); el.remove(); chaseAdvance(i.id);
 }, true);
@@ -485,6 +486,7 @@ async function planDay(off, opts) {
       }
       rows.push({ b: job, start, end: start + len, drive: leg ? leg.mins : from[jobs.indexOf(job)].mins, first: !leg }); cur = start + len; prevPc = pc;
     }
+    if (rows.some(r => r.end > 24 * 60)) { toast('Too many jobs to fit in one day. Move some to another day first'); if (btn) { btn.disabled = false; btn.textContent = t0; } return; }
     if (silent) {
       let n = 0; rows.forEach(r => { const x = bookings.find(z => z.id === r.b.id); if (x) { if (x.time !== hhmm(r.start)) n++; x.time = hhmm(r.start); x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); } });
       saveBookings(); if (typeof syncAll === 'function') syncAll(); if (typeof render === 'function' && ['cal', 'home', 'due'].includes(ui.view)) render();
@@ -576,6 +578,7 @@ async function bkMove(id, dir) {
         start = k <= hi ? need : Math.max(toMin(x.time), need);   // the two swapped jobs are set exactly; later jobs only move if they would now overlap
         if (k > hi && start === toMin(x.time)) { prev = x; continue; }
       }
+      if (start + len > 24 * 60) { seq.forEach(y => Object.assign(y, was.get(y.id))); toast('Not moved. The jobs would run past midnight'); return; }
       x.time = hhmm(start); x.auto = false; x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); prev = x;
     }
     const told = seq.filter(x => x.time !== was.get(x.id).time && bkFlag(x, was.get(x.id))).map(x => x.id);

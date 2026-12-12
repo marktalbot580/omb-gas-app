@@ -64,11 +64,11 @@ const bkCanTell = b => !!b && b.status !== 'done' && b.date >= localISO() && (is
 const bkOpenJob = b => !!b && b.status !== 'done' && b.date >= localISO() && !!String(b.name || '').trim();
 /* an appointment saved without a number or email borrows them from the customer's card (by name only when one customer has it) */
 function bkContact(b) {
-  if (!b || isMobileNo(b.phone) || String(b.email || '').trim()) return;
+  if (!b || (isMobileNo(b.phone) && String(b.email || '').trim())) return;
   const n = String(b.name || '').trim().toLowerCase(), same = n ? customers.filter(x => String(x.name || '').trim().toLowerCase() === n) : [];
   const c = customers.find(x => x.id === b.customerId) || (same.length === 1 ? same[0] : null); if (!c) return;
-  if (isMobileNo(c.phone)) b.phone = c.phone;
-  if (String(c.email || '').trim()) b.email = c.email;
+  if (!isMobileNo(b.phone) && isMobileNo(c.phone)) b.phone = c.phone;
+  if (!String(b.email || '').trim() && String(c.email || '').trim()) b.email = c.email;
 }
 /* before: a copy of the appointment as it was (null when new). planned: Plan my day set the time, so it can be quoted */
 function bkFlag(b, before, planned) {
@@ -76,8 +76,11 @@ function bkFlag(b, before, planned) {
   bkContact(b);
   if (planned) b.planned = b.date;
   if (!before) b.tell = 'new';
-  else if (before.date !== b.date || (before.time !== b.time && (!b.auto || planned))) b.tell = b.tell === 'new' ? 'new' : 'changed';
-  else return false;
+  else if (before.date !== b.date || (before.time !== b.time && (!b.auto || planned))) {
+    if (!b.tell) b.wasAt = before.date + ' ' + before.time;   // what the customer last knew
+    else if (b.tell === 'changed' && b.wasAt === b.date + ' ' + b.time) { b.tell = ''; b.wasAt = ''; b.updated = Date.now(); return false; }   // put back where it was
+    b.tell = b.tell === 'new' ? 'new' : 'changed';
+  } else return false;
   b.updated = Date.now(); return true;
 }
 const bkDayOnly = b => !!b.auto && b.planned !== b.date && b.date > localISO();   // Auto schedule has not settled the time yet
