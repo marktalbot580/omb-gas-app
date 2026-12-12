@@ -2,6 +2,12 @@
    the priced lines, what happens next, acceptance and terms. Own layout, not the certificate look. */
 'use strict';
 
+/* a few plain words about the deposit, under "Ready to go ahead?" (nothing when no deposit is asked for) */
+function depWords(rec, total) {
+  if (!(depPctOf(rec.depPct) > 0 && total > 0)) return '';
+  const d = depAmt(total, rec.depPct), m = QUO.money;
+  return `\n\nAbout the deposit: we ask for ${depPctOf(rec.depPct)}% (${m(d)}) before work starts. It is part of the price above, not an extra charge, so it comes off your total and leaves ${m(r2(total - d))} to pay. We will send you an invoice showing how to pay it.`;
+}
 async function buildQuotePdf(rec, s) {
   if (rec.general) return buildGeneralQuotePdf(rec, s);
   const { jsPDF } = window.jspdf;
@@ -139,13 +145,14 @@ async function buildQuotePdf(rec, s) {
   y += 4;
 
   /* ---------- acceptance ---------- */
+  const accept = 'To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the installation.' + depWords(rec, T.total);
   { const t0 = String(s.quoteTerms || QUO.DEFAULT_TERMS).split('\n').map(x => x.trim()).filter(Boolean);
-    const al0 = wrap('To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the installation.', CW - 14, 9).length;
+    const al0 = wrap(accept, CW - 14, 9).length;
     const hh0 = t0.reduce((a, t) => a + wrap(t, CW, 7.6).length * 7.6 * SC * 0.43 + 1.6, 0);
     ensure(20 + 14 + al0 * 9 * SC * 0.43 + 4 * SC + 8 + (t0.length ? 12 + hh0 : 0) + 2); }   // acceptance and terms stay together on one page
   heading('ACCEPTANCE', 'Ready to go ahead?');
-  { const al = wrap('To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the installation.', CW - 14, 9).length, ah = 14 + al * 9 * SC * 0.43 + 4 * SC; doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.roundedRect(M, y - 2, CW, ah, 3, 3, 'S');
-    para('To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the installation.', M + 7, y + 5, CW - 14, 9, { c: GREY });
+  { const al = wrap(accept, CW - 14, 9).length, ah = 14 + al * 9 * SC * 0.43 + 4 * SC; doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.roundedRect(M, y - 2, CW, ah, 3, 3, 'S');
+    para(accept, M + 7, y + 5, CW - 14, 9, { c: GREY });
     txt(rec.ref + '  ·  ' + money(T.total) + (T.rate ? ' inc. VAT' : ''), M + 7, y + 6 + al * 9 * SC * 0.43 + 4 * SC, { b: 1, fs: 8.5, c: DARK });
     y += ah + 8; }
 
@@ -244,7 +251,7 @@ async function buildGeneralQuotePdf1(rec, s, extra, info) {
 
   /* acceptance + terms: kept together, so if they will not fit on this page they all move to the next */
   const terms = String(s.quoteTerms || QUO.DEFAULT_TERMS).split('\n').map(x => x.trim()).filter(x => x && !/boiler warranty/i.test(x));
-  { const acc = 'To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the work.';
+  { const acc = 'To accept this quotation, simply reply to the email we sent it with. We will then call you to arrange a date for the work.' + depWords(rec, T.total);
     const hh = terms.reduce((a, t) => a + wrap(t, CW, 7.6).length * 7.6 * SC * 0.43 + 1.6, 0);
     const need = 19 + wrap(acc, CW, 9).length * 9 * SC * 0.43 + 3 + 12 + (terms.length ? 5 + hh : 0) + 4;
     if (y + need > H - 18) { if (doc.getNumberOfPages() === 1) info.left = H - 18 - y; newPage(); }

@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v329', items: ['Quotes with a deposit now explain it under “Ready to go ahead?”.'] },
   { v: 'v328', items: ['Deposits: ask for a percentage up front on a quote (set your usual figure in Settings > Money).', 'Invoices can record part payments and show the balance still to pay.'] },
   { v: 'v327', items: ['On a laptop, Chromebook or MacBook: the customer list and details now sit side by side.', 'Drag a job to another day in the calendar week or month.', 'Press / or Ctrl+K (Cmd+K on a Mac) to search from any screen.', 'Tick several invoices to mark them paid or download the PDFs together.'] },
   { v: 'v326', items: ['Settings > Business > Services you offer: tick Gas, Oil, Air conditioning, or any mix. Only the forms and tools for your work are shown.'] },
