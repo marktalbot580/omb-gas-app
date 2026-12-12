@@ -29,11 +29,11 @@ const overdueInvs = () => invoices.filter(i => !i.paid && i.due && i.due < today
 const owedLate = () => overdueInvs().reduce((a, i) => a + invTotals(i).total, 0);
 const dueSoon = () => { try { return remItems().filter(x => x.days <= 7); } catch (e) { return []; } };
 function setupItems() {
-  const oil = workType() === 'oil', regOk = oil ? !!(settings.oftecReg && settings.engineerName) : !!(settings.gasSafeReg && settings.gasSafeId && settings.engineerName);
+  const oil = workType() === 'oil', ac = workType() === 'ac', regOk = ac ? !!settings.engineerName : oil ? !!(settings.oftecReg && settings.engineerName) : !!(settings.gasSafeReg && settings.gasSafeId && settings.engineerName);
   return [
     { ok: !!(settings.businessName && settings.address), t: 'Business name and address', s: 'On every certificate, quote and invoice', go: 'settings' },
     { ok: !!settings.logo, t: 'Your logo', s: 'Shows at the top of your paperwork', go: 'settings' },
-    { ok: regOk, t: oil ? 'OFTEC number and your name' : 'Gas Safe number and your ID', s: 'Needed before you issue a certificate', go: 'settings' },
+    { ok: regOk, t: ac ? 'Your name' : oil ? 'OFTEC number and your name' : 'Gas Safe number and your ID', s: 'Needed before you issue a certificate', go: 'settings' },
     { ok: !!(settings.qList || []).some(i => +i.cost > 0), t: 'Your price list', s: 'For boiler quotes. Import a spreadsheet or add as you go.', go: 'prices', optional: true }
   ];
 }

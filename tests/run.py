@@ -659,9 +659,16 @@ def run():
         check('oil forms: Mr Smith greeting still used', ev(pg, "greetName('Mr John Smith')==='Mr Smith'"))
         # settings page shows the work type and OFTEC number
         ev(pg, "ui.view='settings'; ui.sTab='app'; render()")
-        check('settings has the work type choice', ev(pg, "!!document.querySelector('[data-s=workType]')"))
+        check('settings has the work type choice', ev(pg, "document.querySelectorAll('[data-wt]').length===3"))
         ev(pg, "ui.sTab='business'; render()")
         check('settings has the OFTEC number when oil is on', ev(pg, "!!document.querySelector('[data-s=oftecReg]')"))
+        pg.check('[data-wt=ac]'); pg.uncheck('[data-wt=oil]'); pg.uncheck('[data-wt=gas]')
+        check('air conditioning only hides gas and oil work', ev(pg, "workType()==='ac' && recOn('aircon') && recOn('legionella') && recOn('gquote') && !recOn('gas') && !recOn('service') && !recOn('quote') && !recOn('oil') && !toolOn('gas') && !toolOn('tank') && toolOn('heat')"))
+        check('air conditioning only hides the Gas Safe boxes', ev(pg, "!document.querySelector('[data-s=gasSafeReg]') && !document.querySelector('[data-s=oftecReg]')"))
+        pg.click('[data-wt=ac]')
+        check('the last work type cannot be unticked', ev(pg, "document.querySelector('[data-wt=ac]').checked && settings.recAc!=='off'"))
+        pg.check('[data-wt=gas]')
+        check('gas and air conditioning together', ev(pg, "workType()==='gas' && recOn('gas') && recOn('aircon')"))
         check('no page errors with the oil forms', not errs, errs)
         ctx.close()
 

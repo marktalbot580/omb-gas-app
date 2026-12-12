@@ -19,7 +19,7 @@ const HELP = [
 <ol><li>Open app.ombgas.com in Chrome.</li><li>Tap the three dots at the top right.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li></ol>` },
 
   { t: 'Oil boilers and OFTEC work', k: 'oil oftec kerosene tank cd10 cd11 cd12 cd14 ti133d cd30 landlord warning notice condensing work type',
-    h: `<p>Oil heating engineers can switch the app to oil. Go to <b>Settings → Business → Services you offer</b> and set <b>What work do you do?</b> to <b>Oil</b> (or <b>Gas and oil</b> if you do both). Then add your OFTEC registration number in <b>Settings → Business</b>.</p>
+    h: `<p>Oil heating engineers can switch the app to oil. Go to <b>Settings → Business → Services you offer</b> and under <b>What work do you do?</b> tick <b>Oil</b> (and <b>Gas</b> if you do both). Then add your OFTEC registration number in <b>Settings → Business</b>.</p>
 <p>Oil leaves out the gas safety record, gas boiler service and gas tools, and adds these records:</p>
 <ul><li><b>Oil boiler service record</b>: service, commissioning or repair, with the checks, nozzle, pump pressure and flue gas readings</li><li><b>Oil tank check</b>: the tank, bund and oil supply pipework</li><li><b>Oil firing installation completion report</b></li><li><b>Landlord oil installation check record</b></li><li><b>Oil warning and advice notice</b></li><li><b>Oil tank spillage and fire risk assessment</b></li><li><b>Condensing oil boiler assessment</b></li></ul>
 <p>These follow the headings of the usual OFTEC forms, but they are this app's own records. They have no OFTEC logo or serial number and they do not replace anything issued through OFTEC, such as a completion certificate used to notify Building Control. Check what your scheme requires.</p>
@@ -27,7 +27,7 @@ const HELP = [
   { t: 'Starting a new record', k: 'new gas safety boiler service legionella air conditioning quote visit forms draft hide records',
     h: `<p>On the <b>Services</b> screen tap the type of job you are doing:</p>
 <ul><li><b>Gas safety record</b> (landlord gas safety check)</li><li><b>Boiler service record</b></li><li><b>Legionella risk assessment</b></li><li><b>Air conditioning commissioning</b></li><li><b>Boiler quote</b> (see <i>Boiler quotes</i>)</li></ul>
-<p>Not doing air conditioning yet? Hide any you do not use in <b>Settings → Business → Services you offer</b>. Turn them back on whenever you like.</p>
+<p>In <b>Settings → Business → Services you offer</b>, tick <b>Gas</b>, <b>Oil</b> and <b>Air conditioning</b> to match your work, and hide any record you do not use. Change it whenever you like.</p>
 <p>The next screen lets you tick <b>everything you are doing at that property today</b>. The customer and address are entered once and shared across the forms, and you get a separate PDF for each. Tap <b>Start</b> to begin, or <b>Schedule in</b> to book the job in the calendar for later.</p>
 <p>Work through the steps using <b>Next</b> and <b>Back</b>. Your work is saved as you go. If you leave part way through it is kept as a <b>draft</b> on the home screen, and you can open it again or delete it.</p>` },
 

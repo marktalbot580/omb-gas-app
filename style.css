@@ -415,3 +415,7 @@ details.more>summary:focus-visible{outline:2px solid var(--gold2);outline-offset
 .dsmake{font-size:14px;font-weight:700;margin-top:6px;opacity:.85}
 
 .bt2>.f.grow{flex:1 1 0;min-width:0}.bt2>.f:not(.grow){flex:0 0 96px;min-width:0}
+
+/* work type ticks in Settings */
+.wt{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.wt input{width:26px;height:26px;margin:0;flex:none}

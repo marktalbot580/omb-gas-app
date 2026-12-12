@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v325';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v326';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1061,8 +1061,8 @@ function renderSettings(v) {
       ${addrBox('set', 'address', 'Address')}
       ${f('phone', 'Telephone', { type: 'tel' })}
       ${f('email', 'Email', { type: 'email', cap: 'none' })}
-      ${f('gasSafeReg', 'Gas Safe Register number')}
-      ${workType() === 'gas' ? '' : f('oftecReg', 'OFTEC registration number')}
+      ${workType() === 'ac' ? '' : f('gasSafeReg', 'Gas Safe Register number')}
+      ${!doesOil() ? '' : f('oftecReg', 'OFTEC registration number')}
     </div>
     <h2>Logo and record numbers</h2>
     <div class="card">
@@ -1082,12 +1082,12 @@ function renderSettings(v) {
     <h2>Engineer</h2>
     <div class="card">
       ${f('engineerName', 'Engineer name')}
-      ${f('gasSafeId', 'Gas Safe ID card number')}
+      ${workType() === 'ac' ? '' : f('gasSafeId', 'Gas Safe ID card number')}
     </div>
     <h2>Services you offer</h2>
     <div class="card">
-      <label class="f"><span>What work do you do?</span><select data-s="workType"><option value="gas" ${workType() === 'gas' ? 'selected' : ''}>Gas</option><option value="oil" ${workType() === 'oil' ? 'selected' : ''}>Oil</option><option value="both" ${workType() === 'both' ? 'selected' : ''}>Gas and oil</option></select><small class="muted">Oil shows the oil boiler record and oil tank check, and hides the gas safety record, gas boiler service and gas tools. Gas and oil shows everything. Records you have already made stay in your list.</small></label>
-      ${[['recGas', 'Gas safety record'], ['recService', 'Boiler service record'], ['recOil', 'Oil boiler service record'], ['recOilTank', 'Oil tank check'], ['recOilComp', 'Oil installation completion report'], ['recOilLord', 'Landlord oil check'], ['recOilWarn', 'Oil warning notice'], ['recOilRisk', 'Oil tank risk assessment'], ['recOilCond', 'Condensing boiler assessment'], ['recLeg', 'Legionella risk assessment'], ['recAc', 'Air conditioning commissioning'], ['recQuote', 'Boiler quote'], ['recGQuote', 'Quote for any job']].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
+      <div class="f"><span>What work do you do? Tick all that apply</span>${[['gas', 'Gas', doesGas()], ['oil', 'Oil', doesOil()], ['ac', 'Air conditioning', settings.recAc !== 'off']].map(([k, l, on]) => `<label class="wt"><input type="checkbox" data-wt="${k}" ${on ? 'checked' : ''}><b>${l}</b></label>`).join('')}<small class="muted">Only the forms and tools for your work are shown. Records you have already made stay in your list.</small></div>
+      ${[['recGas', 'Gas safety record'], ['recService', 'Boiler service record'], ['recOil', 'Oil boiler service record'], ['recOilTank', 'Oil tank check'], ['recOilComp', 'Oil installation completion report'], ['recOilLord', 'Landlord oil check'], ['recOilWarn', 'Oil warning notice'], ['recOilRisk', 'Oil tank risk assessment'], ['recOilCond', 'Condensing boiler assessment'], ['recLeg', 'Legionella risk assessment'], ['recQuote', 'Boiler quote'], ['recGQuote', 'Quote for any job']].filter(([k]) => { const t = Object.keys(REC_KEYS).find(x => REC_KEYS[x] === k); return !(!doesGas() && GAS_ONLY.includes(t)) && !(!doesOil() && OIL_ONLY.includes(t)) && !(workType() === 'ac' && t === 'quote'); }).map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
       <small class="muted">Hidden types leave the home screen and the “Forms for this visit” list. Records you have already made stay in your list. Turn one back on any time.</small>
     </div>
     </div>
@@ -1126,7 +1126,7 @@ function renderSettings(v) {
       ${f('priceSvc', 'Boiler service (£)', { mode: 'decimal' })}
       ${f('priceLeg', 'Legionella risk assessment (£)', { mode: 'decimal' })}
       ${f('priceAc', 'Air conditioning commissioning (£)', { mode: 'decimal' })}
-      ${workType() === 'gas' ? '' : f('priceOil', 'Oil boiler service (£)', { mode: 'decimal' }) + f('priceTank', 'Oil tank check (£)', { mode: 'decimal' }) + f('priceOilInst', 'Oil installation completion (£)', { mode: 'decimal' }) + f('priceOilLord', 'Landlord oil check (£)', { mode: 'decimal' })}
+      ${!doesOil() ? '' : f('priceOil', 'Oil boiler service (£)', { mode: 'decimal' }) + f('priceTank', 'Oil tank check (£)', { mode: 'decimal' }) + f('priceOilInst', 'Oil installation completion (£)', { mode: 'decimal' }) + f('priceOilLord', 'Landlord oil check (£)', { mode: 'decimal' })}
     </div>
     <h2>Combined service discount</h2>
     <div class="card">
@@ -1243,7 +1243,7 @@ function renderSettings(v) {
     </div>
     <h2>Tools</h2>
     <div class="card">
-      ${[['toolGas', 'Gas rate calculator'], ['toolPipe', 'Gas pipe sizing'], ['toolIv', 'Tightness test volume'], ['toolHeat', 'Heat loss and radiator sizing'], ...(typeof OT_TOOLS !== 'undefined' && workType() !== 'gas' ? OT_TOOLS.map(([k, l]) => ['tool' + k[0].toUpperCase() + k.slice(1), l]) : [])].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
+      ${[['toolGas', 'Gas rate calculator'], ['toolPipe', 'Gas pipe sizing'], ['toolIv', 'Tightness test volume'], ['toolHeat', 'Heat loss and radiator sizing'], ...(typeof OT_TOOLS !== 'undefined' && doesOil() ? OT_TOOLS.map(([k, l]) => ['tool' + k[0].toUpperCase() + k.slice(1), l]) : [])].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
       <small class="muted">Hidden tools disappear from the Tools list. Hide all three and the Tools button leaves the home screen.</small>
     </div>
     <h2>Backup</h2>
@@ -1779,9 +1779,10 @@ const mailAddr = a => encodeURIComponent(String(a || '').trim()).replace(/%40/g,
 /* which record types show on the home screen and in the visit picker (Settings → Business → Services you offer) */
 const REC_KEYS = { gas: 'recGas', service: 'recService', legionella: 'recLeg', aircon: 'recAc', oil: 'recOil', oiltank: 'recOilTank', oilcomp: 'recOilComp', oillord: 'recOilLord', oilwarn: 'recOilWarn', oilrisk: 'recOilRisk', oilcond: 'recOilCond', quote: 'recQuote', gquote: 'recGQuote' };
 /* what work do you do: Gas (default), Oil, or Both. Oil leaves out the gas-only forms; Gas leaves out the oil forms. */
-const workType = () => (settings.workType === 'oil' || settings.workType === 'both' ? settings.workType : 'gas');
+const workType = () => (['oil', 'both', 'ac'].includes(settings.workType) ? settings.workType : 'gas');   // 'ac' = air conditioning without gas or oil
+const doesGas = () => ['gas', 'both'].includes(workType()), doesOil = () => ['oil', 'both'].includes(workType());
 const GAS_ONLY = ['gas', 'service', 'commission'], OIL_ONLY = ['oil', 'oiltank', ...OFORM.TYPES];
-const recOn = t => (workType() === 'oil' && GAS_ONLY.includes(t)) || (workType() === 'gas' && OIL_ONLY.includes(t)) ? false : settings[REC_KEYS[t]] !== 'off';
+const recOn = t => (!doesGas() && GAS_ONLY.includes(t)) || (!doesOil() && OIL_ONLY.includes(t)) || (workType() === 'ac' && t === 'quote') ? false : settings[REC_KEYS[t]] !== 'off';
 const REC_HOME = [['gas', '+ New Gas Safety Record'], ['service', '+ New Boiler Service Record'], ['legionella', '+ New Legionella Risk Assessment'], ['aircon', '+ New Air Conditioning Commissioning'], ['oil', '+ New Oil Boiler Service Record'], ['oiltank', '+ New Oil Tank Check'], ['oilcomp', '+ New Oil Installation Completion'], ['oillord', '+ New Landlord Oil Check'], ['oilwarn', '+ New Oil Warning Notice'], ['oilrisk', '+ New Oil Tank Risk Assessment'], ['oilcond', '+ New Condensing Boiler Assessment'], ['quote', '+ New Boiler Quote'], ['gquote', '+ New Quote (any job)']];
 /* wording of the quote chase email / text (editable in Settings → Messages → Quote chasing). {name} {address} {ref} {business} {signoff} are filled in */
 const QCHASE_DEFAULT = 'Hi {name},\n\nI just wanted to check that you received my quote for your new boiler at {address}. If you have any questions, or would like to go ahead, just let me know and I will arrange a date for the installation.\n\nKind regards,\n{signoff}';
@@ -3481,7 +3482,8 @@ document.addEventListener('input', e => {
     if (had) { const bx = $('#invPdfBox'); if (bx) bx.innerHTML = invPdfHtml(); }
     return;
   }
-  if (t.dataset.s) { settings[t.dataset.s] = t.value; saveSettings(); if (t.dataset.s === 'theme') applyTheme(); if (t.dataset.s === 'workType') { if (t.value === 'oil') { if (!settings.quoteIncluded || settings.quoteIncluded === QUO.DEFAULT_INCLUDED) settings.quoteIncluded = QUO.OIL_INCLUDED; if (!settings.quoteTerms || settings.quoteTerms === QUO.DEFAULT_TERMS) settings.quoteTerms = QUO.OIL_TERMS; } else if (t.value === 'gas') { if (settings.quoteIncluded === QUO.OIL_INCLUDED) settings.quoteIncluded = QUO.DEFAULT_INCLUDED; if (settings.quoteTerms === QUO.OIL_TERMS) settings.quoteTerms = QUO.DEFAULT_TERMS; } saveSettings(); const y = window.scrollY; render(); window.scrollTo(0, y); return; } if (/^rem(Auto|Days|Text)$/.test(t.dataset.s)) { syncAll(); if (t.dataset.s === 'remAuto') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } } if (/^inv(Prefix|Next|Digits)$/.test(t.dataset.s)) { const pv = document.getElementById('invPreview'); if (pv) pv.textContent = invNumberFor(settings.invNext); } if (t.dataset.s === 'discValue' || /^price/.test(t.dataset.s)) { clearTimeout(settingsRefresh._t); settingsRefresh._t = setTimeout(settingsRefresh, 900); } return; }
+  if (t.dataset.wt) return;   // the work type ticks are handled on change
+  if (t.dataset.s) { settings[t.dataset.s] = t.value; saveSettings(); if (t.dataset.s === 'theme') applyTheme(); if (/^rem(Auto|Days|Text)$/.test(t.dataset.s)) { syncAll(); if (t.dataset.s === 'remAuto') { const y = window.scrollY; render(); window.scrollTo(0, y); return; } } if (/^inv(Prefix|Next|Digits)$/.test(t.dataset.s)) { const pv = document.getElementById('invPreview'); if (pv) pv.textContent = invNumberFor(settings.invNext); } if (t.dataset.s === 'discValue' || /^price/.test(t.dataset.s)) { clearTimeout(settingsRefresh._t); settingsRefresh._t = setTimeout(settingsRefresh, 900); } return; }
   if (t.dataset.c) { ui.cust[t.dataset.c] = t.value; }
 });
 document.addEventListener('input', e => {
@@ -3492,6 +3494,15 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if (CLOUD.locked() && ui.view !== 'settings' && e.target.id !== 'custSearch' && e.target.id !== 'helpSearch' && e.target.id !== 'fbText') { lockedMsg(); render(); return; }
   const t = e.target;
+  if (t.dataset.wt) {
+    const on = k => !!document.querySelector(`[data-wt=${k}]:checked`), gas = on('gas'), oil = on('oil'), ac = on('ac');
+    if (!gas && !oil && !ac) { t.checked = true; toast('Keep at least one ticked'); return; }
+    settings.recAc = ac ? 'on' : 'off';
+    settings.workType = gas && oil ? 'both' : oil ? 'oil' : gas ? 'gas' : 'ac';
+    if (settings.workType === 'oil') { if (!settings.quoteIncluded || settings.quoteIncluded === QUO.DEFAULT_INCLUDED) settings.quoteIncluded = QUO.OIL_INCLUDED; if (!settings.quoteTerms || settings.quoteTerms === QUO.DEFAULT_TERMS) settings.quoteTerms = QUO.OIL_TERMS; }
+    else if (settings.workType === 'gas') { if (settings.quoteIncluded === QUO.OIL_INCLUDED) settings.quoteIncluded = QUO.DEFAULT_INCLUDED; if (settings.quoteTerms === QUO.OIL_TERMS) settings.quoteTerms = QUO.DEFAULT_TERMS; }
+    saveSettings(); const y = window.scrollY; render(); window.scrollTo(0, y); return;
+  }
   if (t.id === 'qImport' && t.files && t.files[0]) { const fl = t.files[0]; t.value = ''; qImport(fl); return; }
   if (t.dataset.pi) { const it = (settings.qList || []).find(x => x.id === t.dataset.id); if (it) { it[t.dataset.pi] = t.value.trim(); if (t.dataset.pi === 'type' && !it.type) it.type = 'Other'; saveSettings(); const y = window.scrollY; if (t.dataset.pi === 'type') ui.pCat = it.type; render(); window.scrollTo(0, y); } return; }
   if (t.dataset.pmk !== undefined) { settings.qMarkup = settings.qMarkup || {}; settings.qMarkup[t.dataset.pmk] = t.value.trim(); saveSettings(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
