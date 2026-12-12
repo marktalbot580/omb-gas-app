@@ -698,7 +698,7 @@ function renderTabs(nav) {
   nav.innerHTML = t('home', 'Today', ICON.rec, ui.view === 'home' || ui.view === 'pick' || (!calOn() && ui.view === 'due')) + (calOn() ? `<button data-act="calOpen" class="${ui.view === 'cal' || ui.view === 'book' || ui.view === 'due' ? 'on' : ''}">${ICON.cal}Calendar</button>` : '') + t('customers', 'Customers', ICON.cust, ui.view === 'customers' || ui.view === 'custEdit' || ui.view === 'import') + t('invoices', 'Money', ICON.inv, ui.view === 'expEdit' || ui.view === 'invoices' || ui.view === 'invEdit' || ui.view === 'invPrint' || ui.view === 'summary') + (['gas', 'pipe', 'iv', 'heat', ...(typeof OT_IDS !== 'undefined' ? OT_IDS : [])].some(toolOn) ? `<button data-act="toolsOpen" class="${ui.view === 'tools' ? 'on' : ''}">${ICON.tools}Tools</button>` : '') + t('dash', 'Dashboard', ICON.dash, ui.view === 'dash');
   { const sb = $('#setBtn'); if (sb) sb.classList.toggle('on', ['settings', 'prices', 'admin', 'help', 'news', 'feedback'].includes(ui.view)); }
   { const v = ui.view, in_ = a => a.includes(v);
-    $('#barSub').textContent = v === 'expEdit' ? 'Receipt' : v === 'invoices' && ui.invTab === 'exp' ? 'Expenses' : v === 'invoices' && ui.invTab === 'led' ? 'Ledger' : in_(['invoices', 'invEdit', 'invPrint', 'summary']) ? (v === 'invoices' && ui.invTab === 'quotes' ? 'Quotes' : 'Invoices') : in_(['customers', 'custEdit', 'import']) ? 'Customers' : in_(['cal', 'book', 'due']) ? 'Calendar' : v === 'tools' ? 'Tools' : v === 'dash' ? 'Dashboard'
+    $('#barSub').textContent = v === 'expEdit' ? 'Receipt' : v === 'invoices' && ui.invTab === 'exp' ? 'Expenses' : v === 'invoices' && ui.invTab === 'led' ? 'Ledger' : v === 'invoices' && ui.invTab === 'acc' ? 'Accountant' : in_(['invoices', 'invEdit', 'invPrint', 'summary']) ? (v === 'invoices' && ui.invTab === 'quotes' ? 'Quotes' : 'Invoices') : in_(['customers', 'custEdit', 'import']) ? 'Customers' : in_(['cal', 'book', 'due']) ? 'Calendar' : v === 'tools' ? 'Tools' : v === 'dash' ? 'Dashboard'
       : in_(['settings', 'prices', 'admin', 'news', 'feedback']) ? 'Settings' : v === 'help' ? 'Help' : 'Today'; }
 }
 
@@ -926,7 +926,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v339';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v340';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1110,9 +1110,9 @@ function renderSettings(v) {
       ${f('payDays', 'Payment terms (days)', { mode: 'numeric' })}
       ${f('invHead', 'Heading for the lines on an invoice', { hint: 'Shown on the invoice screen and above the lines on the PDF. For example: Work and materials, Parts and labour, Charges. Leave blank for Work and materials.' })}
       <button type="button" class="item tog ${settings.vatReg === 'Yes' ? 'on' : ''}" data-act="vatReg"><span class="box"></span><span><span class="t">VAT registered</span><span class="s" style="display:block">${settings.vatReg === 'Yes' ? 'VAT is added to invoices' : 'Tick if the business is VAT registered – VAT will then be added to invoices'}</span></span></button>
-      ${settings.vatReg === 'Yes' ? f('vatRate', 'VAT rate (%)', { mode: 'decimal' }) + f('vatNumber', 'VAT number') + `<label class="f"><span>VAT quarters end in</span><select data-s="vatQtr"><option value="2" ${settings.vatQtr === '2' ? 'selected' : ''}>March, June, September, December</option><option value="0" ${settings.vatQtr === '0' ? 'selected' : ''}>January, April, July, October</option><option value="1" ${settings.vatQtr === '1' ? 'selected' : ''}>February, May, August, November</option></select><small>Used by “Print for accountant” on the Invoices tab. It is on your VAT registration certificate.</small></label>` + '<p class="small muted">Enter your prices above <b>excluding VAT</b>. VAT is added on the invoice and shown as its own line. The VAT number is printed on the invoice, which is then headed “VAT Invoice”.</p>' : ''}
+      ${settings.vatReg === 'Yes' ? f('vatRate', 'VAT rate (%)', { mode: 'decimal' }) + f('vatNumber', 'VAT number') + `<label class="f"><span>VAT quarters end in</span><select data-s="vatQtr"><option value="2" ${settings.vatQtr === '2' ? 'selected' : ''}>March, June, September, December</option><option value="0" ${settings.vatQtr === '0' ? 'selected' : ''}>January, April, July, October</option><option value="1" ${settings.vatQtr === '1' ? 'selected' : ''}>February, May, August, November</option></select><small>Used by “Invoice print options” on the Accountant tab under Money. It is on your VAT registration certificate.</small></label>` + '<p class="small muted">Enter your prices above <b>excluding VAT</b>. VAT is added on the invoice and shown as its own line. The VAT number is printed on the invoice, which is then headed “VAT Invoice”.</p>' : ''}
       <div class="row"><div class="grow">${f('yearDay', 'Tax year starts: day', { mode: 'numeric', maxlen: 2 })}</div><div class="grow"><label class="f"><span>Month</span><select data-s="yearMonth">${['January','February','March','April','May','June','July','August','September','October','November','December'].map((mn, k) => `<option value="${k + 1}" ${String(+settings.yearMonth || 4) === String(k + 1) ? 'selected' : ''}>${mn}</option>`).join('')}</select></label></div></div>
-      <p class="small muted" style="margin-top:-6px">The first day of your company’s tax / accounting year (6 April for sole traders; a company can be different). Used for “This tax year” and “Last tax year” in Print for accountant.</p>
+      <p class="small muted" style="margin-top:-6px">The first day of your company’s tax / accounting year (6 April for sole traders; a company can be different). Used for “This tax year” and “Last tax year” in Invoice print options.</p>
       ${f('invFooter', 'Message at the bottom of invoices', { area: true })}
     </div>
     <h2>Bank details (printed on invoices)</h2>
@@ -2701,10 +2701,10 @@ function inf(path, label, o = {}) {
   return `<label class="f"><span>${label}</span>${el}${o.hint ? `<small>${o.hint}</small>` : ''}</label>`;
 }
 
-/* Invoices, Quotes, Expenses and Ledger share the Money tab: this is the switch at the top of all four */
+/* Quotes, Invoices, Expenses, Ledger and Accountant share the Money tab: this is the switch at the top of all five */
 function invTabs() {
-  const on = ['quotes', 'exp', 'led'].includes(ui.invTab) ? ui.invTab : 'inv';
-  return `<div class="seg mtabs">${[['inv', 'Invoices'], ['quotes', 'Quotes'], ['exp', 'Expenses'], ['led', 'Ledger']].map(([k, l]) => `<button type="button" class="${on === k ? 'on' : ''}" data-act="invTab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const on = ['quotes', 'exp', 'led', 'acc'].includes(ui.invTab) ? ui.invTab : 'inv';
+  return `<div class="seg mtabs">${[['quotes', 'Quotes'], ['inv', 'Invoices'], ['exp', 'Expenses'], ['led', 'Ledger'], ['acc', 'Accountant']].map(([k, l]) => `<button type="button" class="${on === k ? 'on' : ''}" data-act="invTab" data-t="${k}">${l}</button>`).join('')}</div>`;
 }
 function renderQuotes(v) {
   const f = ui.qFilter || 'all';
@@ -2737,6 +2737,7 @@ function renderInvoices(v) {
   if (ui.invTab === 'quotes') return renderQuotes(v);
   if (ui.invTab === 'exp') return window.renderExpenses(v);
   if (ui.invTab === 'led') return window.renderLedger(v);
+  if (ui.invTab === 'acc') return window.renderAccountant(v);
   const f = ui.invFilter, list = [...invoices].sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number));
   const open = invoices.filter(i => !i.paid), late = open.filter(i => invStatus(i) === 'overdue');
   const owed = open.reduce((a, i) => a + invTotals(i).balance, 0);
@@ -2751,9 +2752,6 @@ function renderInvoices(v) {
     ${late.length ? `<div class="card" style="border-color:var(--bad)"><div class="row sp"><b>${money(late.reduce((a, i) => a + invTotals(i).balance, 0))} overdue</b><span class="small muted">${late.length} invoice${late.length === 1 ? '' : 's'}</span></div><button type="button" class="btn gold block" style="margin-top:10px" data-act="chaseAll">Chase ${late.length === 1 ? 'it' : 'them'}</button><p class="small muted" style="margin:8px 0 0">You choose Text, WhatsApp or Email. Nothing is sent until you tap send.</p></div>` : ''}
     <button class="btn gold block" data-act="newInvBlank">+ New invoice</button>
     <div style="height:8px"></div>
-    <button class="btn block" data-act="prtOpen">Print for accountant (VAT quarter / bulk)</button>
-    <div style="height:8px"></div>
-    <button class="btn block" data-act="sumOpen">Yearly summary and accounts export</button>
     <div style="height:14px"></div>
     <div class="chips">${chip('all', 'All')}${chip('unpaid', 'Unpaid')}${late.length ? chip('overdue', 'Overdue (' + late.length + ')') : ''}${chip('paid', 'Paid')}</div>
     ${shown.length ? shown.map(i => `
@@ -2992,12 +2990,12 @@ function renderInvPrint(v) {
       <button class="btn block" data-act="prtDl">Download PDF</button></div>
       <p class="small muted">${isPhone() ? 'Print opens your phone’s share sheet – choose Print there, or send the PDF to your accountant.' : 'Print opens the print window.'} Tip: print double-sided to halve the paper.</p>` : ''}
     <div style="height:14px"></div>
-    <button class="btn ghost block" data-nav="invoices">Back to invoices</button>`;
+    <button class="btn ghost block" data-nav="invoices">${ui.invTab === 'acc' ? 'Back' : 'Back to invoices'}</button>`;
 }
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 /* phone / tablet: the share sheet (it has Print on it). Computer: the print window. */
-async function prtPrint() {
-  const p = ui.prtPdf; if (!p) return;
+async function prtPrint(p = ui.prtPdf) {
+  if (!p) return;
   if (isPhone()) { await saveFile(p.blob, p.name, 'application/pdf'); return; }
   const url = URL.createObjectURL(p.blob), fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';

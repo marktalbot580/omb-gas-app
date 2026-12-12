@@ -1,4 +1,4 @@
-/* OMB Gas Service - the Money tab: receipts (expenses), the ledger and "Send to accountant".
+/* OMB Gas Service - the Money tab: receipts (expenses), the ledger and the Accountant tab.
    Loaded after app.js; uses its globals (ui, expenses, invoices, records, settings, esc, toast, render ...).
    A receipt: { id, date, supplier, total, vat, cat, payBy, jobId, jobLabel, photos: [ids], created, updated }.
    Photos are kept with the other photos (photos.js). */
@@ -53,7 +53,6 @@
     const p = period();
     return `<div class="mnav"><button type="button" class="btn" data-mn="prev" aria-label="Earlier">‹</button><strong>${p.label}</strong><button type="button" class="btn" data-mn="next" aria-label="Later">›</button></div>`;
   };
-  const sendBtn = () => `<button type="button" class="btn block" data-mn="send">Send to accountant</button>`;
   window.renderExpenses = function (v) {
     const p = period(), list = expenses.filter(e => within(p, e.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
     v.innerHTML = `<h1>Money</h1>${invTabs()}
@@ -63,8 +62,7 @@
       ${list.length ? list.map(e => `<button type="button" class="item" data-mn="open" data-id="${e.id}">
           <div class="row sp"><span class="t">${esc(e.supplier || e.cat || 'Receipt')}</span><span class="t">${amt(e) ? money(amt(e)) : '<span class="badge overdue">no total</span>'}</span></div>
           <div class="row sp"><span class="s">${shortDate(e.date)} · ${esc(e.cat || 'No category')}${e.jobLabel ? ' · ' + esc(e.jobLabel) : ''}</span><span class="s">${(e.photos || []).length ? '' : 'no photo'}</span></div>
-        </button>`).join('') : `<div class="empty">${expenses.length ? 'No receipts in this month.' : 'No receipts yet.<br>Tap Add receipt and take a photo.'}</div>`}
-      ${sendBtn()}`;
+        </button>`).join('') : `<div class="empty">${expenses.length ? 'No receipts in this month.' : 'No receipts yet.<br>Tap Add receipt and take a photo.'}</div>`}`;
   };
   window.renderLedger = function (v) {
     const p = period(), L = ledger(p), sum = k => L.reduce((a, x) => a + (x.kind === k ? x.amount : 0), 0), tin = r2(sum('in')), tout = r2(sum('out'));
@@ -77,8 +75,7 @@
           <div class="row sp"><span class="t">${esc(x.name)}</span><span class="t ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amount)}</span></div>
           <div class="row sp"><span class="s">${shortDate(x.date)} · ${esc(x.kind === 'in' ? (x.cat === 'Part payment' ? 'Part payment ' : '') + x.number : x.cat || 'Receipt')}</span><span class="s">${signed(x.bal)}</span></div>
         </button>`).join('') : `<div class="empty">Nothing paid in or spent in this period.</div>`}
-      <p class="small muted">Shows payments recorded on invoices and receipts added here. It is not your bank balance.</p>
-      ${sendBtn()}`;
+      <p class="small muted">Shows payments recorded on invoices and receipts added here. It is not your bank balance.</p>`;
   };
 
   /* ---------- add / edit a receipt ---------- */
@@ -179,13 +176,10 @@
     rows.push(['', 'Totals', '', '', '', '', tot('in'), tot('out'), '', '', '']);
     return { L, csv: '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n') };
   }
-  async function receiptsPdf(L, title) {
-    const list = L.filter(x => x.kind === 'out' && x.photos.length); if (!list.length) return null;
-    await ombPdfLoad();
-    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let first = true;
-    for (const x of list) for (let k = 0; k < x.photos.length; k++) {
-      if (!first) doc.addPage(); first = false;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`${x.number}${x.photos.length > 1 ? ` (${k + 1} of ${x.photos.length})` : ''}`, 10, 12);
+  async function photoPages(doc, L, title, first) {
+    for (const x of L.filter(x => x.kind === 'out' && x.photos.length)) for (let k = 0; k < x.photos.length; k++) {
+      if (!first) doc.addPage('a4', 'portrait'); first = false;
+      doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`${x.number}${x.photos.length > 1 ? ` (${k + 1} of ${x.photos.length})` : ''}`, 10, 12);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
       doc.text(doc.splitTextToSize(`${ukDate(x.date)}  -  ${x.name}  -  ${money(x.amount)}`, 190)[0], 10, 18);
       doc.text([settings.businessName, title].filter(Boolean).join('  -  '), 200, 12, { align: 'right' });
@@ -194,15 +188,145 @@
       const s = Math.min(190 / ph.w, 262 / ph.h), w = ph.w * s, h = ph.h * s;
       doc.addImage(ph.data, 'JPEG', (210 - w) / 2, 24, w, h, undefined, 'FAST');
     }
+  }
+  async function receiptsPdf(L, title) {
+    if (!L.some(x => x.kind === 'out' && x.photos.length)) return null;
+    await ombPdfLoad();
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    await photoPages(doc, L, title, true);
     return doc.output('blob');
   }
+
+  /* ---------- print for accountant: any mix of invoices, the expenses list and the receipt photos ---------- */
+  const PARTS = [['inv', 'Invoices'], ['exp', 'Expenses list'], ['rec', 'Receipt photos']];
+  const invoicesIn = p => invoices.filter(i => within(p, i.date));
+  function expensePages(doc, L, title) {
+    const OUT = L.filter(x => x.kind === 'out'), sum = k => r2(OUT.reduce((a, x) => a + (x[k] || 0), 0));
+    const font = (size, bold) => { doc.setTextColor(20); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); };
+    const fit = (t, w) => { const l = doc.splitTextToSize(String(t || ''), w); return l.length > 1 ? l[0].slice(0, -1) + '…' : l[0] || ''; };
+    let y = 16;
+    const cols = () => { font(9, true); doc.text('Date', 12, y); doc.text('Number', 34, y); doc.text('Shop or supplier', 52, y); doc.text('Category', 116, y); doc.text('Paid by', 142, y); doc.text('VAT', 176, y, { align: 'right' }); doc.text('Amount', 198, y, { align: 'right' }); doc.setDrawColor(150); doc.setLineWidth(0.2); doc.line(12, y + 1.5, 198, y + 1.5); y += 6; };
+    font(16, true); doc.text('Expenses', 12, y); font(10); doc.text(settings.businessName || '', 198, y, { align: 'right' });
+    y += 6; doc.text(title, 12, y); y += 9;
+    if (!OUT.length) { font(10); doc.text('No expenses in this period.', 12, y); return; }
+    cols();
+    OUT.forEach(x => {
+      if (y > 275) { doc.addPage(); y = 16; cols(); }
+      font(9);
+      doc.text(ukDate(x.date), 12, y); doc.text(x.number, 34, y); doc.text(fit(x.supplier || '-', 62), 52, y); doc.text(fit(x.cat, 24), 116, y); doc.text(fit(x.payBy, 24), 142, y);
+      doc.text(x.vat ? money(x.vat) : '-', 176, y, { align: 'right' }); doc.text(money(x.amount), 198, y, { align: 'right' }); y += 5.2;
+    });
+    const none = OUT.filter(x => !x.photos.length).length;
+    doc.setDrawColor(20); doc.line(12, y - 2.5, 198, y - 2.5); y += 2; font(10, true);
+    doc.text('TOTAL', 52, y); if (sum('vat')) doc.text(money(sum('vat')), 176, y, { align: 'right' }); doc.text(money(sum('amount')), 198, y, { align: 'right' });
+    if (none) { y += 7; font(9); doc.text(`${none} receipt${none === 1 ? ' has' : 's have'} no photo.`, 12, y); }
+  }
+  async function reportPdf(p, parts) {
+    await ombPdfLoad();
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), { L } = build(p), title = `${ukDate(p.from)} to ${ukDate(p.to)}`;
+    let used = false;
+    const next = () => { if (used) doc.addPage('a4', 'portrait'); used = true; };
+    if (parts.inv && invoicesIn(p).length) { next(); await buildStatementPdf(invoicesIn(p), settings, { doc, periodText: title, basisText: 'All invoices, by invoice date', mode: 'compact' }); }
+    if (parts.exp && L.some(x => x.kind === 'out')) { next(); expensePages(doc, L, title); }
+    if (parts.rec && L.some(x => x.kind === 'out' && x.photos.length)) { await photoPages(doc, L, title, !used); used = true; }
+    return used ? doc.output('blob') : null;
+  }
+  function printSheet() {
+    const a = accState(), P = presets(); let pdf = null, made = 0;
+    const o = document.createElement('div'); o.className = 'bkm'; o.id = 'mnPrint';
+    o.innerHTML = `<div class="gate-card">
+      <h2>Print for accountant</h2>
+      <div class="chips">${P.map((x, i) => `<button type="button" class="chip" data-s="p" data-i="${i}">${x[0]}</button>`).join('')}</div>
+      <div class="row mndates"><label class="f grow"><span>From</span><input type="date" id="mnPFrom" value="${a.from}"></label><label class="f grow"><span>To</span><input type="date" id="mnPTo" value="${a.to}"></label></div>
+      <p class="small muted" style="margin:0 0 6px">Tick what to print</p>
+      ${PARTS.map(([k, l]) => `<label class="mntick"><input type="checkbox" data-part="${k}" ${a.parts[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+      <div id="mnPOut"></div>
+      <button type="button" class="link" data-s="close">Close</button></div>`;
+    const out = o.querySelector('#mnPOut'), q = s => o.querySelector(s);
+    const ready = () => {
+      pdf = null; made++;
+      o.querySelectorAll('.chip').forEach((c, i) => c.classList.toggle('on', P[i][1].from === a.from && P[i][1].to === a.to));
+      out.innerHTML = `<button type="button" class="btn gold block" data-s="make" ${PARTS.some(([k]) => a.parts[k]) ? '' : 'disabled'}>Make the printout</button>`;
+    };
+    const close = () => { o.remove(); if (ui.view === 'invoices' && ui.invTab === 'acc') render(); };
+    ready();
+    o.addEventListener('change', ev => {
+      const t = ev.target;
+      if (t.id === 'mnPMail') { settings.accountantEmail = t.value.trim(); saveSettings(); return; }
+      if (t.dataset.part) a.parts[t.dataset.part] = t.checked;
+      else if (t.id === 'mnPFrom') a.from = t.value; else if (t.id === 'mnPTo') a.to = t.value; else return;
+      ready();
+    });
+    o.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-s]'); if (!b) return; const s = b.dataset.s;
+      if (s === 'close') return close();
+      if (s === 'p') { Object.assign(a, P[+b.dataset.i][1]); q('#mnPFrom').value = a.from; q('#mnPTo').value = a.to; return ready(); }
+      if (s === 'print') return prtPrint(pdf);
+      if (s === 'mail') {
+        const period = `${ukDate(a.from)} to ${ukDate(a.to)}`;
+        return emailFiles([new File([pdf.blob], pdf.name, { type: 'application/pdf' })], q('#mnPMail').value.trim(), `${settings.businessName || 'Accounts'}: ${period}`, `Please find attached my paperwork for ${period}.`);
+      }
+      if (s === 'dl') { download(new File([pdf.blob], pdf.name, { type: 'application/pdf' })); toast('Saved to your Downloads folder'); return; }
+      if (!a.from || !a.to || a.from > a.to) { toast('Check the two dates'); return; }
+      const mine = ++made; out.innerHTML = '<p class="small muted">Making the printout…</p>';
+      try {
+        const blob = await reportPdf(a, a.parts);
+        if (mine !== made) return;   // something was changed while it was being made
+        if (!blob) { ready(); toast('Nothing to print for those dates'); return; }
+        pdf = { blob, name: `For accountant ${a.from} to ${a.to}.pdf` };
+        out.innerHTML = `<p class="small">${esc(pdf.name)}</p><button type="button" class="btn gold block" data-s="print">Print</button><div style="height:8px"></div>
+          <label class="f"><span>Accountant’s email (remembered)</span><input type="email" id="mnPMail" value="${esc(settings.accountantEmail || '')}" autocomplete="off"></label>
+          <button type="button" class="btn block" data-s="mail">Email PDF</button><div style="height:8px"></div>
+          <button type="button" class="btn block" data-s="dl">Download PDF</button>
+          <p class="small muted">${isPhone() ? 'Print opens your phone’s share sheet. Choose Print there.' : 'Print opens the print window.'}</p>`;
+      } catch (x) { console.warn(x); ready(); toast('Could not create the PDF: ' + x.message); }
+    });
+    document.body.appendChild(o);
+  }
+
+  /* ---------- the Accountant tab ---------- */
+  function accState() {
+    if (!ui.acc) ui.acc = { ...presets()[3][1], parts: { inv: true, exp: true, rec: true } };   // this tax year
+    return ui.acc;
+  }
+  window.renderAccountant = function (v) {
+    const a = accState(), ok = a.from && a.to && a.from <= a.to, { L } = build(ok ? a : { from: '9', to: '0' });
+    const sum = k => r2(L.reduce((n, x) => n + (x.kind === k ? x.amount : 0), 0)), OUT = L.filter(x => x.kind === 'out'), none = OUT.filter(x => !x.photos.length).length;
+    v.innerHTML = `<h1>Money</h1>${invTabs()}
+      <div class="chips">${presets().map((p, i) => `<button type="button" class="chip ${p[1].from === a.from && p[1].to === a.to ? 'on' : ''}" data-mn="accP" data-i="${i}">${p[0]}</button>`).join('')}</div>
+      <div class="row mndates"><div class="grow"><label class="f"><span>From</span>${dateInp('data-acc="from"', a.from)}</label></div><div class="grow"><label class="f"><span>To</span>${dateInp('data-acc="to"', a.to)}</label></div></div>
+      <div class="mtiles"><div><span>Money in</span><b class="in">${money(sum('in'))}</b></div><div><span>Money out</span><b class="out">${money(sum('out'))}</b></div><div><span>Difference</span><b>${signed(r2(sum('in') - sum('out')))}</b></div></div>
+      <p class="small muted">${ok ? `${OUT.length} receipt${OUT.length === 1 ? '' : 's'}${none ? `, ${none} with no photo` : ''}.` : 'Check the two dates.'}</p>
+      <button type="button" class="btn gold block mnbig" data-mn="print">Print for accountant</button>
+      <button type="button" class="btn block mnbig" data-mn="send">Send to accountant</button>
+      <h2>More</h2>
+      <button type="button" class="btn block" data-act="prtOpen">Invoice print options (VAT quarter)</button>
+      <div style="height:8px"></div>
+      <button type="button" class="btn block" data-act="sumOpen">Yearly summary and accounts export</button>`;
+  };
+  document.addEventListener('change', ev => {
+    const t = ev.target, k = t && t.dataset && t.dataset.acc; if (!k) return;
+    accState()[k] = t.value; const y = window.scrollY; render(); window.scrollTo(0, y);
+  });
+
   function download(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
-  function sendSheet() {
-    const P = presets(); let range = { ...P[1][1] }, files = null, made = 0;
+  /* the phone's share sheet with the files attached; on a computer, download them and open an email to attach them to */
+  async function emailFiles(files, to, subject, text) {
+    try {
+      if (canShareFiles({ files })) {
+        if (to && navigator.clipboard) { navigator.clipboard.writeText(to).then(() => toast('Email address copied: paste it in the To box')).catch(() => { }); }
+        await navigator.share({ files, title: subject, text }); return;
+      }
+    } catch (x) { if (x.name === 'AbortError') return; console.warn(x); }
+    files.forEach(download);
+    openMail(`mailto:${mailAddr(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + '\n\n(Attach the downloaded file' + (files.length > 1 ? 's' : '') + ')')}`);
+  }
+  function sendSheet(start) {
+    const P = presets(); let range = { from: start.from, to: start.to }, files = null, made = 0;
     const o = document.createElement('div'); o.className = 'bkm'; o.id = 'mnSend';
     o.innerHTML = `<div class="gate-card">
       <h2>Send to accountant</h2>
-      <div class="chips">${P.map((x, i) => `<button type="button" class="chip ${i === 1 ? 'on' : ''}" data-s="p" data-i="${i}">${x[0]}</button>`).join('')}</div>
+      <div class="chips">${P.map((x, i) => `<button type="button" class="chip ${x[1].from === range.from && x[1].to === range.to ? 'on' : ''}" data-s="p" data-i="${i}">${x[0]}</button>`).join('')}</div>
       <div class="row"><label class="f grow"><span>From</span><input type="date" id="mnFrom" value="${range.from}"></label><label class="f grow"><span>To</span><input type="date" id="mnTo" value="${range.to}"></label></div>
       <label class="f"><span>Accountant’s email (remembered)</span><input type="email" id="mnMail" value="${esc(settings.accountantEmail || '')}" autocomplete="off"></label>
       <div id="mnOut"></div>
@@ -240,15 +364,7 @@
       }
       if (!files) return;
       if (a === 'dl') { files.forEach(download); toast('Saved to your Downloads folder'); return; }
-      const to = q('#mnMail').value.trim(), subject = `${settings.businessName || 'Accounts'}: ${title}`, text = `Please find attached my money in and out${files.length > 1 ? ' and receipts' : ''} for ${title}.`;
-      try {
-        if (canShareFiles({ files })) {
-          if (to && navigator.clipboard) { navigator.clipboard.writeText(to).then(() => toast('Email address copied: paste it in the To box')).catch(() => { }); }
-          await navigator.share({ files, title: subject, text }); return;
-        }
-      } catch (x) { if (x.name === 'AbortError') return; console.warn(x); }
-      files.forEach(download);
-      openMail(`mailto:${mailAddr(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + '\n\n(Attach the downloaded files)')}`);
+      await emailFiles(files, q('#mnMail').value.trim(), `${settings.businessName || 'Accounts'}: ${title}`, `Please find attached my money in and out${files.length > 1 ? ' and receipts' : ''} for ${title}.`);
     });
     document.body.appendChild(o);
   }
@@ -256,13 +372,16 @@
   /* ---------- taps ---------- */
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-mn]'); if (!b) return;
-    ev.stopImmediatePropagation();
     const a = b.dataset.mn;
+    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del'].includes(a)) return;   // the manuals tool uses data-mn too
+    ev.stopImmediatePropagation();
     if (a === 'add') { if (!locked()) openExp({ id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
     else if (a === 'open') { const e = expenses.find(x => x.id === b.dataset.id); if (e) openExp(e); }
     else if (a === 'prev' || a === 'next') { const d = a === 'prev' ? -1 : 1; if (byYear()) ui.mnYear = year() + d; else ui.mnMonth = shiftMonth(month(), d); render(); }
     else if (a === 'mode') { ui.mnMode = b.dataset.v; render(); }
-    else if (a === 'send') sendSheet();
+    else if (a === 'send') sendSheet(accState());
+    else if (a === 'accP') { Object.assign(accState(), presets()[+b.dataset.i][1]); render(); }
+    else if (a === 'print') printSheet();
     else if (a === 'zoom') { if (b.src) zoom(b.src); }
     else if (locked()) return;
     else if (a === 'pick') { ui.exp[b.dataset.k] = b.dataset.v; keep(ui.exp); b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }

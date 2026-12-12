@@ -127,7 +127,8 @@ const HELP = [
     h: `<p>Tap <b>Money</b> on the bottom bar.</p>
 <p><b>Add a receipt:</b> tap <b>Expenses</b>, then <b>+ Add receipt</b>. Take a photo, type the total, tap what it was, then <b>Save receipt</b>. It works with no signal. You can add the shop, how you paid and which job it was for.</p>
 <p><b>Ledger:</b> money in and money out, by month or by tax year, with a running total. Money in comes from payments recorded on your invoices, so mark invoices paid to keep it right. It is not your bank balance.</p>
-<p><b>Send to accountant:</b> pick the dates, tap <b>Make the files</b>, then <b>Send them</b>. You get a spreadsheet of money in and out, and your receipt photos in one PDF with matching numbers. On a laptop, the files download and you attach them to the email.</p>` },
+<p><b>Print:</b> tap <b>Accountant</b>, then <b>Print for accountant</b>. Pick the dates, tick <b>Invoices</b>, <b>Expenses list</b> and <b>Receipt photos</b> (any mix), tap <b>Make the printout</b>. You get one PDF, then tap <b>Print</b>, <b>Email PDF</b> or <b>Download PDF</b>.</p>
+<p><b>Send to accountant:</b> on the <b>Accountant</b> tab, pick the dates, tap <b>Make the files</b>, then <b>Send them</b>. You get a spreadsheet of money in and out, and your receipt photos in one PDF with matching numbers. On a laptop, the files download and you attach them to the email.</p>` },
 
   { t: 'Invoices', k: 'invoice create new bill price line item vat discount sent paid due no invoice needed overdue reminder',
     h: `<p>Tap <b>Money</b> on the bottom bar, then <b>Invoices</b> or <b>Quotes</b> at the top. The Quotes tab lists every quote you have made, shows how much is waiting for an answer, and lets you start a new one.</p>
@@ -146,7 +147,7 @@ const HELP = [
 <p>Any unpaid invoice also has a <b>Send payment reminder</b> button. On the <b>Invoices</b> tab, tap <b>Overdue</b> to see only the late ones (it appears once something is overdue). Change the wording, or turn the prompt off, in <b>Settings → Messages → Overdue invoice reminders</b>.</p>` },
 
   { t: 'Invoices for accountants and statements', k: 'accountant statement vat quarter print bulk export period report',
-    h: `<p>On the <b>Invoices</b> tab, tap <b>Print for accountant (VAT quarter / bulk)</b>. Choose the period (for example a VAT quarter), what to include and the layout, then tap <b>Create PDF</b>.</p>` },
+    h: `<p>Tap <b>Money</b>, then <b>Accountant</b>, then <b>Invoice print options (VAT quarter)</b>. Choose the period (for example a VAT quarter), what to include and the layout, then tap <b>Create PDF</b>.</p>` },
 
   { t: 'Backing up your data', k: 'backup restore password export import monthly reminder lost phone cloud drive',
     h: `<p>Your records live on your phone and are also saved to your account, but keep a backup file too. The app reminds you once a month.</p>

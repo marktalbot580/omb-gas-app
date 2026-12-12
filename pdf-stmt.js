@@ -5,7 +5,8 @@
 
 async function buildStatementPdf(list, s, o) {
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = o.doc || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });   // o.doc: add to a printout already started
+  const firstPage = o.doc ? doc.getNumberOfPages() : 1;
   const W = 210, H = 297, M = 12, CW = W - 2 * M, BOTTOM = H - 16;
   const INK = [20, 20, 20], GREY = [95, 95, 95], LINE = [170, 170, 170], FAINT = [215, 215, 215];
   const ukd = iso => (iso ? iso.split('-').reverse().join('/') : '');
@@ -115,15 +116,15 @@ async function buildStatementPdf(list, s, o) {
 
   /* ---- footers on the statement pages ---- */
   const stmtPages = doc.getNumberOfPages();
-  for (let p = 1; p <= stmtPages; p++) {
+  for (let p = firstPage; p <= stmtPages; p++) {
     doc.setPage(p); hline(H - 11.5, LINE, 0.25);
     txt(`${s.businessName || ''}  ·  Invoice statement  ·  ${o.periodText}`, M, H - 6.5, 6.8, 'normal', GREY);
-    txt(`Page ${p} of ${stmtPages}`, W - M, H - 6.5, 6.8, 'normal', GREY, 'right');
+    txt(`Page ${p - firstPage + 1} of ${stmtPages - firstPage + 1}`, W - M, H - 6.5, 6.8, 'normal', GREY, 'right');
   }
 
   /* ---- full invoices, merged after the statement ---- */
   if (o.mode === 'full') for (const { i } of rows) await buildInvPdf(i, s, { doc, addPage: true });
 
   doc.setProperties({ title: `Invoice statement ${o.periodText}`, subject: 'Invoices for accountant', author: s.businessName || 'Your business' });
-  return doc.output('blob');
+  return o.doc ? doc : doc.output('blob');
 }
