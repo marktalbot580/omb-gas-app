@@ -31,6 +31,7 @@
   /* the small card on a form */
   function formCard(r) {
     const m = mins(r);
+    if (!r.tIn && (r.status !== 'draft' || r.inspectionDate !== todayISO())) return '';   // nobody arrives at a job that is finished or not today
     if (!r.tIn) return `<div class="card tmcard"><button type="button" class="btn block" data-tm="in">Arrived – start the clock</button></div>`;
     return `<div class="card tmcard"><div class="row sp"><b>Time on site</b><span>${r.tOut ? (m ? long(m) : '') : 'Clock running'}</span></div>
       <div class="tmrow"><label class="f"><span>Arrived</span><input type="time" data-tmv="tIn" value="${hm(r.tIn)}"></label><label class="f"><span>Left</span><input type="time" data-tmv="tOut" value="${r.tOut ? hm(r.tOut) : ''}"></label></div>
