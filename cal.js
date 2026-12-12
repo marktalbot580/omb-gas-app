@@ -75,6 +75,8 @@ function calGrid(sel, month) {
 }
 const calHead = month => `<div class="calhd"><button type="button" data-act="calMonth" data-n="-1" aria-label="Previous month">‹</button><b>${monthLong(month)}</b><button type="button" data-act="calMonth" data-n="1" aria-label="Next month">›</button></div>`;
 const calSeg = mode => `<div class="seg cals" style="margin-bottom:14px">${[['today', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button type="button" data-act="calMode" data-m="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}<button type="button" data-act="remOpen" class="${mode === 'due' ? 'on' : ''}">Due${remCount() ? ' (' + remCount() + ')' : ''}</button></div>`;
+/* Plan my day from the calendar: any day from today on with two or more jobs still to do */
+const planBtn = d => d >= localISO() && typeof routeDay === 'function' && routeDay(d).length >= 2 ? `<button type="button" class="btn block calplan" data-act="calPlan" data-d="${d}" style="margin:8px 0">Plan my day</button>` : '';
 function renderCal(v) {
   const s = calState(), t = localISO(), mode = ui.calMode || 'today';
   let body;
@@ -83,18 +85,20 @@ function renderCal(v) {
     const td = bkOn(t);
     body = `<h2 style="margin-top:0">${dayLong(t)}</h2>
       ${td.length ? td.map(b => bkItem(b)).join('') : '<div class="empty" style="padding:14px">Nothing booked in today.</div>'}
+      ${planBtn(t)}
       <button class="btn gold block" data-act="bookNew" data-d="${t}">+ Appointment today</button>
       ${tomorrowHtml()}
       ${up.length ? '<h2>Coming up this week</h2>' + up.map(b => bkItem(b, true)).join('') : ''}`;
   } else if (mode === 'week') {
     const w = s.w || (s.w = mondayOf(localISO())), days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
     body = `<div class="calhd"><button type="button" data-act="calWeek" data-n="-1" aria-label="Previous week">‹</button><b>${esc(dayShort(w))} – ${esc(dayShort(addDays(w, 6)))}</b><button type="button" data-act="calWeek" data-n="1" aria-label="Next week">›</button></div>`
-      + days.map(d => { const l = bkOn(d); return `<div class="row sp wkd"><h2 style="margin:14px 0 6px${d === t ? ';color:var(--gold2)' : ''}">${esc(dayShort(d))}</h2><button type="button" class="btn ghost" data-act="bookNew" data-d="${d}" style="min-height:36px;padding:4px 12px" aria-label="Add on ${esc(dayShort(d))}">+ Add</button></div>` + (l.length ? l.map(b => bkItem(b)).join('') : '<p class="small muted" style="margin:0 0 4px">Nothing booked.</p>'); }).join('');
+      + days.map(d => { const l = bkOn(d); return `<div class="row sp wkd"><h2 style="margin:14px 0 6px${d === t ? ';color:var(--gold2)' : ''}">${esc(dayShort(d))}</h2><button type="button" class="btn ghost" data-act="bookNew" data-d="${d}" style="min-height:36px;padding:4px 12px" aria-label="Add on ${esc(dayShort(d))}">+ Add</button></div>` + (l.length ? l.map(b => bkItem(b)).join('') : '<p class="small muted" style="margin:0 0 4px">Nothing booked.</p>') + planBtn(d); }).join('');
   } else {
     const day = bkOn(s.d);
     body = `${calHead(s.m)}${calGrid(s.d, s.m)}
       <h2 style="margin-top:0">${dayLong(s.d)}</h2>
       ${day.length ? day.map(b => bkItem(b)).join('') : '<div class="empty" style="padding:14px">Nothing booked this day.</div>'}
+      ${planBtn(s.d)}
       <button class="btn gold block" data-act="bookNew" data-d="${s.d}">+ Appointment on this day</button>`;
   }
   v.innerHTML = `<h1>Calendar</h1>

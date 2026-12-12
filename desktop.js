@@ -33,10 +33,12 @@
     const axis = document.createElement('div'); axis.className = 'wkaxis';
     axis.innerHTML = `<div class="wkhead"></div><div class="wktimes" style="height:${tall}px">${Array.from({ length: to - from + 1 }, (_, i) => `<span style="top:${i * HOUR}px">${fromMin((from + i) % 24 * 60)}</span>`).join('')}</div>`;
     heads[0].before(board); board.append(axis);
+    if (v.querySelector('.calplan')) board.classList.add('hasplan');
     heads.forEach((h, n) => {
+      const plan = []; for (let x = h.nextElementSibling; x && !x.classList.contains('wkd'); x = x.nextElementSibling) if (x.classList.contains('calplan')) plan.push(x);
       for (let x = h.nextElementSibling; x && !x.classList.contains('wkd') && !(x.style && x.style.height === '10px');) { const next = x.nextElementSibling; x.remove(); x = next; }
       const col = document.createElement('div'); col.className = 'wkcol';
-      const head = document.createElement('div'); head.className = 'wkhead'; head.append(h);
+      const head = document.createElement('div'); head.className = 'wkhead'; head.append(h, ...plan);
       const day = document.createElement('div'); day.className = 'wkday'; day.dataset.drop = days[n]; day.style.height = tall + 'px';
       day.innerHTML = lanes(week[n]).map(({ b, s, e, lane, of }) => {
         const clash = bkClash(b), label = `${b.time}–${bkEnd(b)} · ${b.name || 'No name'}`;
