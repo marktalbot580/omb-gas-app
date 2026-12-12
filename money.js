@@ -82,14 +82,20 @@
   window.renderLedger = function (v) {
     const p = period(), L = ledger(p), sum = k => L.reduce((a, x) => a + (x.kind === k ? x.amount : 0), 0), tin = r2(sum('in')), tout = r2(sum('out'));
     const mode = (k, l) => `<button type="button" class="chip ${(ui.mnMode || 'month') === k ? 'on' : ''}" data-mn="mode" data-v="${k}">${l}</button>`;
+    /* the totals always show both sides; the list can be narrowed to one, and its running total then adds up that side only */
+    const show = ui.ledShow || 'all';
+    let run = 0;
+    const rows = show === 'all' ? L : L.filter(x => x.kind === show).map(x => ({ ...x, bal: (run = r2(run + x.amount)) }));
+    const only = (k, l) => `<button type="button" class="${show === k ? 'on' : ''}" data-mn="show" data-v="${k}">${l}</button>`;
     v.innerHTML = `<h1>Money</h1>${invTabs()}
       <div class="chips">${mode('month', 'By month')}${mode('year', 'By tax year')}</div>
       ${periodBar()}
       <div class="mtiles"><div><span>Money in</span><b class="in">${money(tin)}</b></div><div><span>Money out</span><b class="out">${money(tout)}</b></div><div><span>Difference</span><b>${signed(r2(tin - tout))}</b></div></div>
-      ${L.length ? L.slice().reverse().map(x => `<button type="button" class="item" ${x.kind === 'in' ? `data-act="openInv"` : `data-mn="open"`} data-id="${x.id}">
+      <div class="seg ledshow">${only('all', 'All')}${only('in', 'Money in')}${only('out', 'Money out')}</div>
+      ${rows.length ? rows.slice().reverse().map(x => `<button type="button" class="item" ${x.kind === 'in' ? `data-act="openInv"` : `data-mn="open"`} data-id="${x.id}">
           <div class="row sp"><span class="t">${esc(x.name)}</span><span class="t ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amount)}</span></div>
-          <div class="row sp"><span class="s">${shortDate(x.date)} · ${esc(x.kind === 'in' ? (x.cat === 'Part payment' ? 'Part payment ' : '') + x.number : x.cat || 'Receipt')}</span><span class="s">${signed(x.bal)}</span></div>
-        </button>`).join('') : `<div class="empty">Nothing paid in or spent in this period.</div>`}
+          <div class="row sp"><span class="s">${shortDate(x.date)} · ${esc(x.kind === 'in' ? (x.cat === 'Part payment' ? 'Part payment ' : '') + x.number : x.cat || 'Receipt')}</span><span class="s">${show === 'all' ? signed(x.bal) : money(x.bal)}</span></div>
+        </button>`).join('') : `<div class="empty">${show === 'in' ? 'Nothing paid in' : show === 'out' ? 'Nothing spent' : 'Nothing paid in or spent'} in this period.</div>`}
       <p class="small muted">Shows payments recorded on invoices and receipts added here. It is not your bank balance.</p>`;
   };
 
@@ -390,12 +396,13 @@
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-mn]'); if (!b) return;
     const a = b.dataset.mn;
-    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm'].includes(a)) return;   // the manuals tool uses data-mn too
+    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm', 'show'].includes(a)) return;   // the manuals tool uses data-mn too
     ev.stopImmediatePropagation();
     if (a === 'add') { if (!locked()) openExp({ id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
     else if (a === 'open') { const e = expenses.find(x => x.id === b.dataset.id); if (e) openExp(e); }
     else if (a === 'prev' || a === 'next') { const d = a === 'prev' ? -1 : 1; if (byYear()) ui.mnYear = year() + d; else ui.mnMonth = shiftMonth(month(), d); render(); }
     else if (a === 'mode') { ui.mnMode = b.dataset.v; render(); }
+    else if (a === 'show') { ui.ledShow = b.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); }
     else if (a === 'send') sendSheet(accState());
     else if (a === 'accP') { Object.assign(accState(), presets()[+b.dataset.i][1]); render(); }
     else if (a === 'print') printSheet();

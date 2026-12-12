@@ -544,3 +544,4 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 .mnaddtype{margin-top:8px}
 .mnnew{margin-top:8px;gap:8px}.mnnew input{flex:1;min-width:0}.mnnew .btn{flex:none}
 .mntype{align-items:center;gap:10px;margin-top:8px}.mntype span{min-width:0;overflow-wrap:anywhere}
+.seg.ledshow{margin:10px 0}
