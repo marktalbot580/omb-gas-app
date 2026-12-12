@@ -503,5 +503,6 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 .wkjob{position:absolute;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;box-sizing:border-box;margin:0 1px;padding:3px 6px;border:1px solid var(--gold);border-left-width:4px;border-radius:8px;background:var(--sel);color:var(--txt);font:inherit;font-size:12.5px;line-height:1.25;text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .wkjob small{display:block;color:var(--mut);font-size:11.5px}
 .wkjob.drag{cursor:grab}.wkjob.done{opacity:.6;border-color:var(--ok)}.wkjob.clash{border-color:var(--bad)}
+.wkjob.short{flex-direction:row;align-items:center;gap:4px;padding-top:0;padding-bottom:0;white-space:nowrap}.wkjob.short small{display:none}
 .wkday.dropon,.calg button.dropon{outline:2px dashed var(--gold);outline-offset:-2px}
 }

@@ -40,7 +40,7 @@
       const day = document.createElement('div'); day.className = 'wkday'; day.dataset.drop = days[n]; day.style.height = tall + 'px';
       day.innerHTML = lanes(week[n]).map(({ b, s, e, lane, of }) => {
         const clash = bkClash(b), label = `${b.time}–${bkEnd(b)} · ${b.name || 'No name'}`;
-        return `<button type="button" class="wkjob ${b.status === 'done' ? 'done' : clash ? 'clash' : 'drag'}" ${b.status === 'done' ? '' : 'draggable="true"'} data-act="bookOpen" data-id="${b.id}" title="${esc(label + ' · ' + bkLabel(b) + (clash ? ' · Clashes with ' + (clash.name || 'another job') : ''))}"
+        return `<button type="button" class="wkjob ${(b.mins || 60) < 45 ? 'short ' : ''}${b.status === 'done' ? 'done' : clash ? 'clash' : 'drag'}" ${b.status === 'done' ? '' : 'draggable="true"'} data-act="bookOpen" data-id="${b.id}" title="${esc(label + ' · ' + bkLabel(b) + (clash ? ' · Clashes with ' + (clash.name || 'another job') : ''))}"
           style="top:${(s - from * 60) / 60 * HOUR}px;height:${(e - s) / 60 * HOUR - 2}px;left:${lane / of * 100}%;width:calc(${100 / of}% - 2px)"><b>${esc(b.time)}</b> ${esc(b.name || 'No name')}<small>${esc(bkLabel(b))}${b.status === 'done' ? ' · done' : clash ? ' · clash' : ''}</small></button>`;
       }).join('');
       col.append(head, day); board.append(col);
