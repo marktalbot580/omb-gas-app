@@ -3,7 +3,7 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sum = a => r2(a.reduce((x, y) => x + y, 0));
   const whole = n => '£' + Math.round(n).toLocaleString('en-GB');
-  let year = null, month = null, span = '30D', open = '', returnY = null;
+  let year = null, month = null, span = '30D', open = '', shown = 10, returnY = null;   // an opened list shows ten at a time, so a busy month stays short
   const SPANS = { '7D': [7, 'days'], '30D': [30, 'days'], '3M': [3, 'months'], '6M': [6, 'months'], '12M': [12, 'months'] };
   const back = (iso, n, unit) => {   // n days or months before a date
     if (unit === 'days') return addDays(iso, -n);
@@ -59,11 +59,12 @@
   /* how many of each form were finished, e.g. gas safety checks and boiler services */
   const WORK = { gas: 'Gas safety checks', service: 'Boiler services', commission: 'Boiler commissioning', warning: 'Gas warning notices', legionella: 'Legionella risk assessments', aircon: 'Air conditioning', oil: 'Oil boiler services', oiltank: 'Oil tank checks' };
   const workName = t => WORK[t] || (OFORM.SPECS[t] ? OFORM.SPECS[t].short : FORM_SHORT[t] || t);
+  const more = n => n <= shown ? '' : `<p class="small muted" style="margin:8px 0">Showing ${shown} of ${n}</p><button type="button" class="btn block" data-fg="more">Show ${Math.min(10, n - shown)} more</button>`;
   /* a line of a report: tap it to see what it is made of */
   const line = (key, cls, head, width, items) => {
     const inner = `<span class="row sp">${head}</span><span class="fgtrack"><i style="width:${width}%"></i></span>`;
     if (!items || !items.length) return `<div class="fgrow ${cls}">${inner}</div>`;
-    return `<div class="fgrow ${cls}"><button type="button" class="fghead ${open === key ? 'on' : ''}" data-fg="open" data-k="${esc(key)}" aria-expanded="${open === key}">${inner}</button>${open === key ? `<div class="fglist">${items.join('')}</div>` : ''}</div>`;
+    return `<div class="fgrow ${cls}"><button type="button" class="fghead ${open === key ? 'on' : ''}" data-fg="open" data-k="${esc(key)}" aria-expanded="${open === key}">${inner}</button>${open === key ? `<div class="fglist">${items.slice(0, shown).join('')}${more(items.length)}</div>` : ''}</div>`;
   };
   const item = (go, id, name, sub, right) => `<button type="button" class="fgitem" data-fg="go" data-go="${go}" data-id="${esc(id)}"><span><b>${esc(name || 'No name')}</b><small>${esc(sub)}</small></span><span>${right || ''}</span></button>`;
   const who2 = x => (x.customer || {}).name;
@@ -169,7 +170,19 @@
   }
   /* leaving the customer's card for anywhere else forgets that it was opened from here */
   const draw = render;
-  render = function () { if (!['custEdit', 'form', 'book', 'dash'].includes(ui.view)) ui.custFrom = null; draw.apply(this, arguments); };
+  render = function () { if (!['custEdit', 'form', 'book', 'dash'].includes(ui.view)) ui.custFrom = null; draw.apply(this, arguments); backBar(); };
+  /* whatever you open from the dashboard has the same button in the same place: at the top, staying put as you scroll */
+  function backBar() {
+    const v = document.querySelector('#view'), view = ui.view;
+    const from = (view === 'custEdit' && ui.custFrom === 'dash') || (view === 'invEdit' && ui.invFrom === 'dash') || (view === 'book' && ui.bookFrom === 'dash') || (view === 'form' && ui.formFrom && ui.formFrom.view === 'dash');
+    if (!v || !from || v.querySelector('.fgback')) return;
+    v.querySelectorAll('[data-act="invBack"], [data-nav="dash"]').forEach(x => x.remove());   // one way back, not three
+    if (view === 'custEdit') v.querySelectorAll('[data-nav="customers"]').forEach(x => x.remove());
+    // on a finished form's last page the bottom bar would only hold a second Back, so it is put away
+    if (view === 'form' && ui.rec && ui.rec.status === 'complete' && !document.querySelector('#nav [data-act="next"]')) document.querySelector('#nav').classList.add('fghide');
+    const how = view === 'custEdit' ? 'data-nav="dash"' : view === 'invEdit' ? 'data-act="invBack"' : 'data-fg="exit"';
+    v.insertAdjacentHTML('afterbegin', `<div class="fgback"><button type="button" class="btn block" ${how}>‹ Back to the dashboard</button></div>`);
+  }
   window.renderDash = v => { renderDash(v); if (returnY !== null) { const y = returnY; returnY = null; setTimeout(() => window.scrollTo(0, y), 0); } };
   function go(kind, id) {
     const y = window.scrollY;
@@ -185,7 +198,9 @@
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-fg]'); if (!b) return;
     if (b.dataset.fg === 'go') return go(b.dataset.go, b.dataset.id);
-    if (b.dataset.fg === 'open') { open = open === b.dataset.k ? '' : b.dataset.k; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    if (b.dataset.fg === 'exit') return ui.view === 'form' ? exitForm() : bkBack();
+    if (b.dataset.fg === 'more') { shown += 10; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    if (b.dataset.fg === 'open') { open = open === b.dataset.k ? '' : b.dataset.k; shown = 10; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     if (b.dataset.fg === 'span') span = b.dataset.s; else if (b.dataset.fg === 'year') { year = b.dataset.y; month = null; } else month = +b.dataset.m;
     const y = window.scrollY; render(); window.scrollTo(0, y);
   });

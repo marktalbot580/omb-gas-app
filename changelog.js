@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v334', items: ['Dashboard lists now show ten at a time, with a Show more button.', 'Anything opened from the Dashboard has Back to the dashboard at the top of the page, where it stays as you scroll.', 'A form opened from the Dashboard: Back now takes you straight back there.'] },
   { v: 'v333', items: ['Dashboard: tap a line in a report to see what is in it, for example who is 31 to 60 days late, then tap a name to open it.', 'Top clients: tap one to open their customer card.'] },
   { v: 'v332', items: ['Time on site: the clock starts when you tap Arrived or open the day’s forms and stops when the customer signs. You can change the times, or turn it off in Settings, App & account.', 'The Dashboard shows your average time for each type of job, total hours and what you invoice per hour on site.'] },
   { v: 'v331', items: ['Suggested wording now brings the price you last charged with it. Change it whenever you need to.', 'New Dashboard button: revenue, money received, jobs, quote win rate, returning customers, days to get paid and more, over 7 days to 12 months, with a graph comparing years. It also shows how many gas safety checks, boiler services and other forms you have done.'] },

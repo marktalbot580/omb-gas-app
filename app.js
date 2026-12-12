@@ -921,11 +921,10 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
     ${custJobs(c)}
     </div>`}
     <div style="height:10px"></div><button class="btn ghost block" data-nav="${ui.custFrom === 'dash' ? 'dash' : 'customers'}">Back</button>`;
-  if (ui.custFrom === 'dash') v.insertAdjacentHTML('afterbegin', '<button class="btn ghost block" data-nav="dash" style="margin:0 0 12px">Back to the dashboard</button>');
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v333';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v334';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
