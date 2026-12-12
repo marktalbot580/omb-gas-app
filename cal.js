@@ -59,11 +59,65 @@ const calState = () => (ui.cal = ui.cal || { m: localISO().slice(0, 7), d: local
 const bkOn = date => bookings.filter(b => b.date === date).sort((a, b) => toMin(a.time) - toMin(b.time) || String(a.id).localeCompare(String(b.id)));   // by start time, as a number so 9:00 comes before 10:00
 /* another appointment that overlaps this one (two devices can book the same slot while offline or at the same moment) */
 const bkClash = b => b.status !== 'done' ? bookings.find(x => x.id !== b.id && x.status !== 'done' && !(b.auto && x.auto && x.time === b.time) && x.date === b.date && toMin(x.time) < toMin(b.time) + (+b.mins || 60) && toMin(b.time) < toMin(x.time) + (+x.mins || 60)) : null;
+/* ---------- tell the customer: a ready-written text or email when an appointment is made or its date or time changes. Nothing is sent by itself. ---------- */
+const bkCanTell = b => !!b && b.status !== 'done' && b.date >= localISO() && (isMobileNo(b.phone) || !!String(b.email || '').trim());
+/* before: a copy of the appointment as it was (null when new). planned: Plan my day set the time, so it can be quoted */
+function bkFlag(b, before, planned) {
+  if (!bkCanTell(b)) return false;
+  if (planned) b.planned = b.date;
+  if (!before) b.tell = 'new';
+  else if (before.date !== b.date || (before.time !== b.time && (!b.auto || planned))) b.tell = b.tell === 'new' ? 'new' : 'changed';
+  else return false;
+  b.updated = Date.now(); return true;
+}
+const bkDayOnly = b => !!b.auto && b.planned !== b.date && b.date > localISO();   // Auto schedule has not settled the time yet
+function tellText(b) {
+  const first = greetName(b.name), job = bkLabel(b).toLowerCase(), dayOnly = bkDayOnly(b), when = dayLong(b.date) + (dayOnly ? '' : ' at ' + b.time);
+  const main = b.tell !== 'changed' ? 'your ' + job + ' is booked for ' + when + '.'
+    : b.toldDay && !dayOnly ? 'I can confirm I will be with you on ' + when + ' for your ' + job + '.'
+    : 'your appointment for your ' + job + ' has changed. It is now ' + when + '.';
+  return 'Hi ' + first + ', ' + main + (dayOnly ? ' I will confirm the time nearer the day.' : '') + ' Let me know if that does not suit you.' + (settings.businessName ? '\n' + settings.businessName : '');
+}
+const tellLabel = (b, how) => how + (b.tell === 'changed' ? ' the change' : ' appointment details');
+function tellWays(b) {
+  const body = encodeURIComponent(tellText(b)), ph = String(b.phone || '').replace(/[^\d+]/g, ''), mob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), big = 'style="display:block;text-align:center;text-decoration:none;margin-top:8px"';
+  const sms = !isMobileNo(b.phone) ? '' : mob ? `<a class="btn gold block" ${big} data-act="tellSent" data-id="${b.id}" href="sms:${ph}?&body=${body}">${tellLabel(b, 'Text')}</a>`
+    : `<button type="button" class="btn gold block" style="margin-top:8px" data-act="tellSent" data-copy="1" data-id="${b.id}">${tellLabel(b, 'Text')}</button>`;
+  const mail = String(b.email || '').trim() ? `<a class="btn ${sms ? '' : 'gold '}block" ${big} data-act="tellSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': your appointment')}&body=${body}">${tellLabel(b, 'Email')}</a>` : '';
+  return sms + mail;
+}
+function tellAsk(ids) {
+  const old = document.getElementById('tellSheet'); if (old) old.remove();
+  const list = ids.map(id => bookings.find(b => b.id === id)).filter(b => b && b.tell && bkCanTell(b)); if (!list.length) return;
+  const one = list.length === 1, d = document.createElement('div'); d.id = 'tellSheet'; d.className = 'sheetbg';
+  d.innerHTML = `<div class="sheet" role="dialog" aria-label="Tell the customer"><div class="grab"></div><h2>${one ? 'Tell ' + esc(list[0].name || 'the customer') + '?' : 'Tell your customers?'}</h2>
+    ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${tellWays(b)}</div>`).join('')}
+    <button type="button" class="btn block" data-act="tellClose" style="margin-top:4px">${one ? 'Not now' : 'Done'}</button></div>`;
+  document.body.appendChild(d);
+}
+document.addEventListener('click', e => {
+  const bg = document.getElementById('tellSheet');
+  if (bg && e.target === bg) { bg.remove(); return; }
+  const el = e.target.closest && e.target.closest('[data-act="tellSent"], [data-act="tellClose"], [data-act="tellOpen"]'); if (!el) return;
+  e.stopImmediatePropagation();   // the link itself still opens the text or email
+  if (el.dataset.act === 'tellClose') { if (bg) bg.remove(); return; }
+  if (el.dataset.act === 'tellOpen') { tellAsk([el.dataset.id]); return; }
+  const b = bookings.find(x => x.id === el.dataset.id); if (!b) return;
+  if (el.dataset.copy) { const body = tellText(b); try { navigator.clipboard.writeText(body).then(() => toast('Message copied. Paste it into a text to ' + b.phone), () => toast('Texts open on a phone. Use your phone to send it.')); } catch (err) { toast('Texts open on a phone. Use your phone to send it.'); } }
+  setTimeout(() => {
+    b.toldDay = bkDayOnly(b); b.tell = ''; b.updated = Date.now(); saveBookings(); syncAll();
+    if (ui.book && ui.book.id === b.id) Object.assign(ui.book, { tell: '', toldDay: b.toldDay });
+    const row = el.closest('.tellrow'), sheet = el.closest('#tellSheet');
+    if (sheet && sheet.querySelectorAll('.tellrow').length > 1 && row) row.innerHTML = `<p class="muted" style="margin:0">${esc(b.name || 'No name')} · done</p>`;
+    else if (sheet) sheet.remove();
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  }, 600);
+}, true);
 function bkItem(b, withDate) {
   const cl = bkClash(b);
   const mv = withDate ? '' : (typeof bkMoveBtns === 'function' ? bkMoveBtns(b) : '');
   const html = `<button type="button" class="item" data-act="bookOpen" data-id="${b.id}"><div class="row sp"><span class="t">${withDate ? esc(dayShort(b.date)) + ' · ' : ''}${esc(b.time)}–${esc(bkEnd(b))} · ${esc(b.name || 'No name')}</span>${b.status === 'done' ? '<span class="badge complete">done</span>' : cl ? '<span class="badge overdue">clash</span>' : ''}</div>
-    <div class="s">${esc(bkLabel(b))}</div>${!cl && b.auto && b.status !== 'done' && bookings.some(x => x.id !== b.id && x.auto && x.status !== 'done' && x.date === b.date && x.time === b.time) ? '<div class="s" style="color:var(--mut)">Auto schedule: Plan my day will set the time the day before.</div>' : ''}${cl ? `<div class="s" style="color:var(--bad);font-weight:700">Clashes with ${esc(cl.name || 'another appointment')} at ${esc(cl.time)}</div>` : ''}${b.address ? `<div class="s">${esc(addrFirst(b.address))}</div>` : ''}</button>`;
+    <div class="s">${esc(bkLabel(b))}</div>${!cl && b.auto && b.status !== 'done' && bookings.some(x => x.id !== b.id && x.auto && x.status !== 'done' && x.date === b.date && x.time === b.time) ? '<div class="s" style="color:var(--mut)">Auto schedule: Plan my day will set the time the day before.</div>' : ''}${cl ? `<div class="s" style="color:var(--bad);font-weight:700">Clashes with ${esc(cl.name || 'another appointment')} at ${esc(cl.time)}</div>` : ''}${b.tell && bkCanTell(b) ? `<div class="s" style="color:var(--gold2);font-weight:700">Customer not told ${b.tell === 'new' ? 'yet' : 'of the change'}</div>` : ''}${b.address ? `<div class="s">${esc(addrFirst(b.address))}</div>` : ''}</button>`;
   return mv ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${html}</div>${mv}</div>` : html;
 }
 function calGrid(sel, month) {
@@ -133,7 +187,8 @@ function renderBook(v) {
   const props = c ? (c.properties || []).filter(Boolean) : [], inList = props.includes(B.address);
   const f = (k, l, o = {}) => `<label class="f"><span>${l}</span>${o.area ? `<textarea data-bk="${k}" rows="2">${esc(B[k])}</textarea>` : `<input data-bk="${k}" value="${esc(B[k])}" ${o.type ? `type="${o.type}"` : ''} autocomplete="off">`}</label>`;
   const late = !isNew && typeof bkLate === 'function' && bkLate(B);
-  const top = isNew ? '' : (settings.calOtwOn === 'off' ? '' : `<button class="btn gold block" id="bkOtw" data-act="bookOtw" style="margin-bottom:10px" ${isMobileNo(B.phone) ? '' : 'hidden'}>Text: I’m on my way</button>`) + (late ? `<button class="btn block" data-act="bookResched" style="margin-bottom:10px;border-color:#d9a200">Running late? Reschedule</button>` : '') + (String(B.address || '').trim() ? `<a class="btn block" style="text-align:center;text-decoration:none;margin-bottom:10px" href="${esc(mapsUrl(B.address))}" target="_blank" rel="noopener">Navigate to ${esc(addrFirst(B.address))}</a>` : '') + `<button class="btn block" data-act="bookStart" style="margin-bottom:10px">Start the forms for this job</button>`;
+  const kept = bookings.find(x => x.id === B.id);
+  const top = isNew ? '' : (kept && kept.tell && bkCanTell(kept) ? `<button class="btn gold block" data-act="tellOpen" data-id="${B.id}" style="margin-bottom:10px">${tellLabel(kept, 'Send')}</button>` : '') + (settings.calOtwOn === 'off' ? '' : `<button class="btn gold block" id="bkOtw" data-act="bookOtw" style="margin-bottom:10px" ${isMobileNo(B.phone) ? '' : 'hidden'}>Text: I’m on my way</button>`) + (late ? `<button class="btn block" data-act="bookResched" style="margin-bottom:10px;border-color:#d9a200">Running late? Reschedule</button>` : '') + (String(B.address || '').trim() ? `<a class="btn block" style="text-align:center;text-decoration:none;margin-bottom:10px" href="${esc(mapsUrl(B.address))}" target="_blank" rel="noopener">Navigate to ${esc(addrFirst(B.address))}</a>` : '') + `<button class="btn block" data-act="bookStart" style="margin-bottom:10px">Start the forms for this job</button>`;
   v.innerHTML = `<h1>${isNew ? 'Schedule in' : 'Appointment'}</h1>
     ${top}
     <h2 style="margin-top:${top ? '14px' : '0'}">What is the job?</h2>
@@ -281,7 +336,7 @@ async function calAct(a, b) {
     case 'bookType': { const T = ui.book.types, i = T.indexOf(b.dataset.t); if (i >= 0) T.splice(i, 1); else T.push(b.dataset.t); const y = window.scrollY; render(); window.scrollTo(0, y); return true; }
     case 'bookAuto': { ui.book.auto = !ui.book.auto; const y = window.scrollY; render(); window.scrollTo(0, y); return true; }
     case 'bookOpen': { const x = bookings.find(z => z.id === b.dataset.id); if (x) { ui.book = { ...x, types: [...(x.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); } return true; }
-    case 'bookSave': { if (!bkSave()) return true; const B0 = ui.book, d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); return true; }
+    case 'bookSave': { const was = bookings.find(z => z.id === ui.book.id), before = was ? { ...was } : null; if (!bkSave()) return true; const B0 = ui.book, saved = bookings.find(z => z.id === B0.id), ask = bkFlag(saved, before); if (ask) saveBookings(); const d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); if (ask) tellAsk([B0.id]); return true; }
     case 'bookInvoice': {
       if (typeof CLOUD !== 'undefined' && CLOUD.locked()) { lockedMsg(); return true; }
       const was = bookings.find(x => x.id === ui.book.id), same = was && was.date === ui.book.date && was.time === ui.book.time && (+was.mins || 60) === (+ui.book.mins || 60);   // only ask about a clash if the time has changed

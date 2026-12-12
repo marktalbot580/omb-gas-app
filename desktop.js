@@ -71,11 +71,14 @@
     const s = toMin(time), end = s + (+b.mins || 60);
     const clash = bookings.find(x => x.id !== id && x.date === date && x.status !== 'done' && toMin(x.time) < end && s < toMin(x.time) + (+x.mins || 60));
     if (clash && !confirm('You already have ' + (clash.name || 'an appointment') + ' at ' + clash.time + ' that day. Move it anyway?')) return;
+    const before = { ...b };
     Object.assign(b, { date, time, auto: false, etaAt: 0, remindedAt: 0, updated: Date.now() });
+    bkFlag(b, before);
     saveBookings(); syncAll();
     if ((ui.calMode || '') === 'month') { const c = calState(); c.d = date; c.m = date.slice(0, 7); }
     const y = window.scrollY; render(); window.scrollTo(0, y);
     toast('Moved to ' + dayShort(date) + ' at ' + time);
+    tellAsk([id]);
   }
   let dragId = null, grab = 0;   // how far down the job you picked it up, so it lands where you put its top
   const zone = e => e.target.closest && e.target.closest('[data-drop]');

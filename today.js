@@ -419,7 +419,11 @@ document.addEventListener('click', e => {
   const B = ui.book, d = (document.getElementById('rsDate') || {}).value, t = (document.getElementById('rsTime') || {}).value;
   if (!B || !d || !t) { toast('Pick a date and time'); return; }
   const x = bookings.find(z => z.id === B.id);
-  if (x) { x.date = d; x.time = t; x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); saveBookings(); if (typeof syncAll === 'function') syncAll(); }
+  if (x) {
+    const before = { ...x }; x.date = d; x.time = t; x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now();
+    if (act === 'reschedText' && isMobileNo(B.phone)) { x.tell = ''; x.toldDay = false; } else bkFlag(x, before, true);
+    B.tell = x.tell; saveBookings(); if (typeof syncAll === 'function') syncAll();
+  }
   B.date = d; B.time = t;
   if (B.fromQuote) { const q = records.find(z => z.id === B.fromQuote); if (q) { q.qBooked = d; persistRec(q); } }
   if (act === 'reschedText' && isMobileNo(B.phone)) {
@@ -507,11 +511,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="planApply"], [data-act="planClose"]'); if (!b) return;
   e.stopImmediatePropagation();
   if (b.dataset.act === 'planApply' && window.__plan) {
-    const p = window.__plan; let n = 0;
-    p.rows.forEach(r => { const x = bookings.find(z => z.id === r.b.id); if (x) { if (x.time !== hhmm(r.start)) n++; x.time = hhmm(r.start); x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); } });
+    const p = window.__plan; let n = 0; const told = [];
+    p.rows.forEach(r => { const x = bookings.find(z => z.id === r.b.id); if (x) { const before = { ...x }; if (x.time !== hhmm(r.start)) n++; x.time = hhmm(r.start); if (bkFlag(x, before, true)) told.push(x.id); x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); } });
     saveBookings(); if (typeof syncAll === 'function') syncAll(); window.__plan = null;
     if (bg) bg.remove(); toast(n ? n + ' appointment' + (n === 1 ? '' : 's') + ' moved' : 'Times already match');
     if (typeof p.off === 'string') { const y = window.scrollY; render(); window.scrollTo(0, y); } else showRoute(p.off);   // planned from the calendar: stay on it
+    tellAsk(told);
     return;
   }
   if (bg) bg.remove();
@@ -556,6 +561,7 @@ async function bkMove(id, dir) {
   if (_moving) return; const b = bookings.find(x => x.id === id); if (!b) return;
   const day = bkDay(b), i = day.findIndex(x => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= day.length) return;
   _moving = true; toast('Reordering…');
+  const was = new Map(day.map(x => [x.id, { ...x }]));
   try {
     const seq = day.slice(); [seq[i], seq[j]] = [seq[j], seq[i]];
     const lo = Math.min(i, j), hi = Math.max(i, j); let cur = toMin(day[lo].time), prev = null, failed = false;
@@ -572,8 +578,9 @@ async function bkMove(id, dir) {
       }
       x.time = hhmm(start); x.auto = false; x.etaAt = 0; x.remindedAt = 0; x.updated = Date.now(); prev = x;
     }
+    const told = seq.filter(x => x.time !== was.get(x.id).time && bkFlag(x, was.get(x.id))).map(x => x.id);
     saveBookings(); if (typeof syncAll === 'function') syncAll();
-    const y = window.scrollY; render(); window.scrollTo(0, y);
+    const y = window.scrollY; render(); window.scrollTo(0, y); tellAsk(told);
     toast(failed ? 'Moved. Drive times were not available, so the jobs are back to back' : 'Moved. Times updated with the drive between jobs');
   } finally { _moving = false; }
 }
