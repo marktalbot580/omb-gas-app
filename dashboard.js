@@ -170,19 +170,7 @@
   }
   /* leaving the customer's card for anywhere else forgets that it was opened from here */
   const draw = render;
-  render = function () { if (!['custEdit', 'form', 'book', 'dash'].includes(ui.view)) ui.custFrom = null; draw.apply(this, arguments); backBar(); };
-  /* whatever you open from the dashboard has the same button in the same place: at the top, staying put as you scroll */
-  function backBar() {
-    const v = document.querySelector('#view'), view = ui.view;
-    const from = (view === 'custEdit' && ui.custFrom === 'dash') || (view === 'invEdit' && ui.invFrom === 'dash') || (view === 'book' && ui.bookFrom === 'dash') || (view === 'form' && ui.formFrom && ui.formFrom.view === 'dash');
-    if (!v || !from || v.querySelector('.fgback')) return;
-    v.querySelectorAll('[data-act="invBack"], [data-nav="dash"]').forEach(x => x.remove());   // one way back, not three
-    if (view === 'custEdit') v.querySelectorAll('[data-nav="customers"]').forEach(x => x.remove());
-    // on a finished form's last page the bottom bar would only hold a second Back, so it is put away
-    if (view === 'form' && ui.rec && ui.rec.status === 'complete' && !document.querySelector('#nav [data-act="next"]')) document.querySelector('#nav').classList.add('fghide');
-    const how = view === 'custEdit' ? 'data-nav="dash"' : view === 'invEdit' ? 'data-act="invBack"' : 'data-fg="exit"';
-    v.insertAdjacentHTML('afterbegin', `<div class="fgback"><button type="button" class="btn block" ${how}>‹ Back to the dashboard</button></div>`);
-  }
+  render = function () { if (!['custEdit', 'form', 'book', 'dash'].includes(ui.view)) ui.custFrom = null; draw.apply(this, arguments); };
   window.renderDash = v => { renderDash(v); if (returnY !== null) { const y = returnY; returnY = null; setTimeout(() => window.scrollTo(0, y), 0); } };
   function go(kind, id) {
     const y = window.scrollY;
@@ -198,7 +186,6 @@
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-fg]'); if (!b) return;
     if (b.dataset.fg === 'go') return go(b.dataset.go, b.dataset.id);
-    if (b.dataset.fg === 'exit') return ui.view === 'form' ? exitForm() : bkBack();
     if (b.dataset.fg === 'more') { shown += 10; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     if (b.dataset.fg === 'open') { open = open === b.dataset.k ? '' : b.dataset.k; shown = 10; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     if (b.dataset.fg === 'span') span = b.dataset.s; else if (b.dataset.fg === 'year') { year = b.dataset.y; month = null; } else month = +b.dataset.m;
