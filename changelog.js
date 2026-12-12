@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v332', items: ['Time on site: the clock starts when you tap Arrived or open the day’s forms and stops when the customer signs. You can change the times, or turn it off in Settings, App & account.', 'The Dashboard shows your average time for each type of job, total hours and what you invoice per hour on site.'] },
   { v: 'v331', items: ['Suggested wording now brings the price you last charged with it. Change it whenever you need to.', 'New Dashboard button: revenue, money received, jobs, quote win rate, returning customers, days to get paid and more, over 7 days to 12 months, with a graph comparing years. It also shows how many gas safety checks, boiler services and other forms you have done.'] },
   { v: 'v330', items: ['Invoices and quotes finish your wording from what you have typed before. Press Tab on a laptop, or tap the suggestion on a phone.'] },
   { v: 'v329', items: ['Quotes with a deposit now explain it under “Ready to go ahead?”.'] },

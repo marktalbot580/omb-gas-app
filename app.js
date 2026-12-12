@@ -924,7 +924,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v331';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v332';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1232,6 +1232,7 @@ function renderSettings(v) {
     </div>
     <h2>Appearance</h2>
     <div class="card">
+      <label class="f"><span>Time my jobs</span><select data-s="timeTrack"><option value="on" ${settings.timeTrack === 'off' ? '' : 'selected'}>On</option><option value="off" ${settings.timeTrack === 'off' ? 'selected' : ''}>Off</option></select><small>The clock starts when you tap Arrived or open the day's forms, and stops when the customer signs. You can change the times. Your location is not used.</small></label>
       <label class="f"><span>Screen colours</span><select data-s="theme"><option value="auto" ${(settings.theme || 'auto') === 'auto' ? 'selected' : ''}>Match my phone</option><option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>Dark</option><option value="light" ${settings.theme === 'light' ? 'selected' : ''}>Light (easier in bright sun)</option></select></label>
     </div>
     <h2>Navigation</h2>

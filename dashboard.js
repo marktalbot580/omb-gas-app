@@ -46,7 +46,7 @@
     const work = {};
     records.filter(r => r.status === 'complete' && typeOf(r) !== 'quote' && inside(r.inspectionDate)).forEach(r => { const t = typeOf(r); work[t] = (work[t] || 0) + 1; });
     return {
-      work, revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
+      time: window.timeStats(from, to), work, revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
       jobs: jobs.length, invoices: inv.length, average: inv.length ? r2(revenue / inv.length) : null,
       winRate: yes.length + no.length ? Math.round(yes.length / (yes.length + no.length) * 100) : null,
       returning: custs.length ? Math.round(back2.length / custs.length * 100) : null,
@@ -62,6 +62,18 @@
     const rows = [...new Set([...Object.keys(F.now.work), ...Object.keys(F.was.work)])].map(t => ({ l: workName(t), n: F.now.work[t] || 0, was: F.was.work[t] || 0 })).sort((a, b) => b.n - a.n || b.was - a.was);
     const max = Math.max(...rows.map(x => x.n), 1);
     return rows.map(x => `<div class="fgrow fgwork"><div class="row sp"><span>${esc(x.l)}</span><span><b>${x.n}</b> <small class="muted">${x.was} before</small></span></div><div class="fgtrack"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('');
+  }
+  /* average time for each kind of visit; a visit with two forms is listed as both together */
+  function timeOnSite(F, words) {
+    const T = F.now.time, W = F.was.time, g = new Map();
+    if (!T.visits) return `<p class="small muted" style="margin:0">No timed jobs in the last ${words} yet.</p>`;
+    T.list.forEach(x => { const l = x.types.length ? x.types.map(workName).join(' + ') : x.other, c = g.get(l) || { l, n: 0, m: 0 }; c.n++; c.m += x.m; g.set(l, c); });
+    const rows = [...g.values()].map(c => ({ ...c, avg: Math.round(c.m / c.n) })).sort((a, b) => b.n - a.n), max = Math.max(...rows.map(x => x.avg), 1);
+    return `<div class="fgtiles" style="margin-bottom:10px">
+        ${tile('Average visit', longTime(T.average), change(T.average, W.average, longTime, true))}
+        ${tile('Total time on site', longTime(T.total), `<span class="small muted">${T.visits} timed job${T.visits === 1 ? '' : 's'}</span>`)}
+        ${tile('Invoiced per hour on site', or(T.perHour, whole), change(T.perHour, W.perHour, whole))}
+      </div><div class="card">${rows.map(x => `<div class="fgrow fgtime"><div class="row sp"><span>${esc(x.l)} <small class="muted">(${x.n})</small></span><b>${longTime(x.avg)}</b></div><div class="fgtrack"><i style="width:${x.avg / max * 100}%"></i></div></div>`).join('')}</div>`;
   }
   function figures(key) {
     const [n, unit] = SPANS[key], today = todayISO(), from = back(today, n, unit), before = back(from, n, unit);
@@ -125,6 +137,7 @@
         ${tile('Waiting to be paid now', whole(F.owed), `<span class="small ${F.overdue ? '' : 'muted'}" ${F.overdue ? 'style="color:var(--bad);font-weight:700"' : ''}>${F.overdue ? whole(F.overdue) + ' overdue' : 'Nothing overdue'}</span>`)}
       </div>
       <h2>Work done, last ${words}</h2><div class="card">${workDone(F) || `<p class="small muted" style="margin:0">No finished forms in the last ${words}.</p>`}</div>
+      ${settings.timeTrack === 'off' ? '' : `<h2>Time on site, last ${words}</h2>${timeOnSite(F, words)}`}
       <h2>Invoiced each month</h2>
       ${years.length > 1 ? `<div class="chips">${years.map(y => `<button type="button" class="chip ${y === year ? 'on' : ''}" data-fg="year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}
       <div class="card">${chart(months(year))}</div>
@@ -135,7 +148,7 @@
       </div>
       <h2>Biggest customers, last ${words}</h2><div class="card">${N.top.length ? bars(N.top) : `<p class="small muted" style="margin:0">No invoices in the last ${words}.</p>`}</div>
       <details class="fgtable"><summary>What do these figures mean?</summary>
-        <p class="small muted">A job is one customer on one day. Work done counts finished forms, so a gas check and a service on the same visit count once each. Quote win rate is accepted quotes out of those accepted or declined. Returning customers had a job with you before this period. Days to get paid runs from the invoice date to the day it was marked paid. Profit is not shown, because the app does not record your costs.</p></details>`;
+        <p class="small muted">A job is one customer on one day. Work done counts finished forms, so a gas check and a service on the same visit count once each. Quote win rate is accepted quotes out of those accepted or declined. Returning customers had a job with you before this period. Days to get paid runs from the invoice date to the day it was marked paid. Invoiced per hour uses only timed jobs that have an invoice, and does not include travel. Profit is not shown, because the app does not record your costs.</p></details>`;
   }
   window.renderDash = renderDash;
   window.addEventListener('click', e => {
