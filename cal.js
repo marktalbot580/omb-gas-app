@@ -84,26 +84,40 @@ function bkFlag(b, before, planned) {
   b.updated = Date.now(); return true;
 }
 const bkDayOnly = b => !!b.auto && b.planned !== b.date && b.date > localISO();   // Auto schedule has not settled the time yet
+/* deleted appointments are gone from the list, so the copy used for the cancellation message is kept here */
+const bkGone = new Map();
+const tellFind = id => bookings.find(b => b.id === id) || bkGone.get(id);
+function bkCancelled(b) {
+  const c = { ...b };
+  // if a new time was never passed on, quote the one the customer knows
+  if (c.tell === 'changed' && c.wasAt) { [c.date, c.time] = c.wasAt.split(' '); c.auto = false; }
+  if (!bkOpenJob(c)) return;
+  bkContact(c); c.tell = 'cancelled';
+  if (!bkCanTell(c)) { toast('Deleted. No mobile number or email saved, so tell them another way'); return; }
+  bkGone.set(c.id, c); tellAsk([c.id]);
+}
 function tellText(b) {
   const first = greetName(b.name), job = bkLabel(b).toLowerCase(), dayOnly = bkDayOnly(b), when = dayLong(b.date) + (dayOnly ? '' : ' at ' + b.time);
+  const sign = settings.businessName ? '\n' + settings.businessName : '';
+  if (b.tell === 'cancelled') return 'Hi ' + first + ', your ' + job + ' on ' + when + ' has been cancelled. Let me know if you would like another date.' + sign;
   const main = b.tell !== 'changed' ? 'your ' + job + ' is booked for ' + when + '.'
     : b.toldDay && !dayOnly ? 'I can confirm I will be with you on ' + when + ' for your ' + job + '.'
     : 'your appointment for your ' + job + ' has changed. It is now ' + when + '.';
-  return 'Hi ' + first + ', ' + main + (dayOnly ? ' I will confirm the time nearer the day.' : '') + ' Let me know if that does not suit you.' + (settings.businessName ? '\n' + settings.businessName : '');
+  return 'Hi ' + first + ', ' + main + (dayOnly ? ' I will confirm the time nearer the day.' : '') + ' Let me know if that does not suit you.' + sign;
 }
-const tellLabel = (b, how) => how + (b.tell === 'changed' ? ' the change' : ' appointment details');
+const tellLabel = (b, how) => how + (b.tell === 'cancelled' ? ' the cancellation' : b.tell === 'changed' ? ' the change' : ' appointment details');
 function tellWays(b) {
   const body = encodeURIComponent(tellText(b)), ph = String(b.phone || '').replace(/[^\d+]/g, ''), mob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), big = 'style="display:block;text-align:center;text-decoration:none;margin-top:8px"';
   const sms = !isMobileNo(b.phone) ? '' : mob ? `<a class="btn gold block" ${big} data-act="tellSent" data-id="${b.id}" href="sms:${ph}?&body=${body}">${tellLabel(b, 'Text')}</a>`
     : `<button type="button" class="btn gold block" style="margin-top:8px" data-act="tellSent" data-copy="1" data-id="${b.id}">${tellLabel(b, 'Text')}</button>`;
-  const mail = String(b.email || '').trim() ? `<a class="btn ${sms ? '' : 'gold '}block" ${big} data-act="tellSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': your appointment')}&body=${body}">${tellLabel(b, 'Email')}</a>` : '';
+  const mail = String(b.email || '').trim() ? `<a class="btn ${sms ? '' : 'gold '}block" ${big} data-act="tellSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': ' + (b.tell === 'cancelled' ? 'appointment cancelled' : 'your appointment'))}&body=${body}">${tellLabel(b, 'Email')}</a>` : '';
   return sms + mail;
 }
 function tellAsk(ids) {
   const old = document.getElementById('tellSheet'); if (old) old.remove();
-  const list = ids.map(id => bookings.find(b => b.id === id)).filter(b => b && b.tell && bkOpenJob(b)); if (!list.length) return;
+  const list = ids.map(tellFind).filter(b => b && b.tell && bkOpenJob(b)); if (!list.length) return;
   const one = list.length === 1, d = document.createElement('div'); d.id = 'tellSheet'; d.className = 'sheetbg';
-  d.innerHTML = `<div class="sheet" role="dialog" aria-label="Tell the customer"><div class="grab"></div><h2>${one ? 'Tell ' + esc(list[0].name || 'the customer') + '?' : 'Tell your customers?'}</h2>
+  d.innerHTML = `<div class="sheet" role="dialog" aria-label="Tell the customer"><div class="grab"></div><h2>${one ? 'Tell ' + esc(list[0].name || 'the customer') + (list[0].tell === 'cancelled' ? ' it is cancelled?' : '?') : 'Tell your customers?'}</h2>
     ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${bkCanTell(b) ? tellWays(b) : `<p class="small" style="margin:6px 0 0">No mobile number or email saved, so they cannot be told from here.</p><button type="button" class="btn gold block" style="margin-top:8px" data-act="tellEdit" data-id="${b.id}">Add their number</button>`}</div>`).join('')}
     <button type="button" class="btn block" data-act="tellClose" style="margin-top:4px">${one ? 'Not now' : 'Done'}</button></div>`;
   document.body.appendChild(d);
@@ -115,10 +129,11 @@ document.addEventListener('click', e => {
   if (el.dataset.act !== 'tellSent') e.stopImmediatePropagation();   // a send link carries on, so the chosen email program (Settings > Messages) still opens it
   if (el.dataset.act === 'tellClose') { if (bg) bg.remove(); return; }
   if (el.dataset.act === 'tellOpen') { tellAsk([el.dataset.id]); return; }
-  const b = bookings.find(x => x.id === el.dataset.id); if (!b) return;
+  const b = tellFind(el.dataset.id); if (!b) return;
   if (el.dataset.act === 'tellEdit') { if (bg) bg.remove(); ui.book = { ...b, types: [...(b.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); window.scrollTo(0, 0); return; }
   if (el.dataset.copy) { const body = tellText(b); try { navigator.clipboard.writeText(body).then(() => toast('Message copied. Paste it into a text to ' + b.phone), () => toast('Texts open on a phone. Use your phone to send it.')); } catch (err) { toast('Texts open on a phone. Use your phone to send it.'); } }
   setTimeout(() => {
+    if (b.tell === 'cancelled') { bkGone.delete(b.id); const s = el.closest('#tellSheet'); if (s) s.remove(); return; }
     b.toldDay = bkDayOnly(b); b.tell = ''; b.updated = Date.now(); saveBookings(); syncAll();
     if (ui.book && ui.book.id === b.id) Object.assign(ui.book, { tell: '', toldDay: b.toldDay });
     const row = el.closest('.tellrow'), sheet = el.closest('#tellSheet');
@@ -371,7 +386,7 @@ async function calAct(a, b) {
       ui.book = null; invGo(inv, 'invoices'); window.scrollTo(0, 0); return true;
     }
     case 'bookDone': { ui.book.status = ui.book.status === 'done' ? 'booked' : 'done'; if (bkSave()) { toast(ui.book.status === 'done' ? 'Marked as done' : 'Marked as not done'); render(); } return true; }
-    case 'bookDel': if (confirm('Delete this appointment?')) { deleteRemote('booking', ui.book.id); const fq = ui.book.fromQuote; bookings = bookings.filter(x => x.id !== ui.book.id); saveBookings(); if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } } syncAll(); toast('Appointment deleted'); bkBack(); } return true;
+    case 'bookDel': if (confirm('Delete this appointment?')) { const gone = bookings.find(x => x.id === ui.book.id); deleteRemote('booking', ui.book.id); const fq = ui.book.fromQuote; bookings = bookings.filter(x => x.id !== ui.book.id); saveBookings(); if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } } syncAll(); toast('Appointment deleted'); bkBack(); if (gone) bkCancelled(gone); } return true;
     case 'bookBack': bkBack(); return true;
     case 'bookStart': bkStart(); return true;
     case 'bookIcs': if (bkValid(ui.book)) saveFile(icsFor([ui.book]), 'Appointment ' + ui.book.date + '.ics', 'text/calendar'); return true;
