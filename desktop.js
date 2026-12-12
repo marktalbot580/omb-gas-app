@@ -118,7 +118,7 @@
   const origInv = renderInvoices, ticked = new Set();
   const chosen = () => invoices.filter(i => ticked.has(i.id));
   function barHtml(n) {
-    const sum = chosen().reduce((a, i) => a + invTotals(i).total, 0), unpaid = chosen().some(i => !i.paid);
+    const sum = chosen().reduce((a, i) => a + invTotals(i)[i.paid ? 'total' : 'balance'], 0), unpaid = chosen().some(i => !i.paid);
     return `<b>${n ? n + ' ticked · ' + money(sum) : 'Tick invoices to do several at once'}</b><span class="bulkbtns"><button type="button" class="btn" data-bulk="all">Tick all shown</button>${n ? `${unpaid ? '<button type="button" class="btn gold" data-bulk="paid">Mark paid</button>' : ''}<button type="button" class="btn" data-bulk="pdf">Download PDF${n > 1 ? 's' : ''}</button><button type="button" class="btn ghost" data-bulk="none">Clear</button>` : ''}</span>`;
   }
   const paintBar = () => { const el = document.getElementById('bulkBar'); if (el) el.innerHTML = barHtml(ticked.size); };
@@ -145,7 +145,7 @@
   function markPaid() {
     if (locked()) { lockedMsg(); return; }
     const l = chosen().filter(i => !i.paid); if (!l.length) return;
-    if (!confirm(`Mark ${l.length} invoice${l.length === 1 ? '' : 's'} (${money(l.reduce((a, i) => a + invTotals(i).total, 0))}) as paid today?`)) return;
+    if (!confirm(`Mark ${l.length} invoice${l.length === 1 ? '' : 's'} (${money(l.reduce((a, i) => a + invTotals(i).balance, 0))}) as paid today?`)) return;
     l.forEach(i => { i.paid = true; i.paidDate = todayISO(); persistInv(i); });
     ui.invPdf = null; ticked.clear(); const y = window.scrollY; render(); window.scrollTo(0, y); toast(l.length + ' marked as paid');
   }

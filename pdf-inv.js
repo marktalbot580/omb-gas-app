@@ -14,8 +14,15 @@ function invTotals(inv) {
   const net = r2(sub - disc);
   const rate = numOf(inv.vatRate);
   const vat = rate > 0 ? r2(net * rate / 100) : 0;
-  return { sub, disc, net, rate, vat, total: r2(net + vat) };
+  const total = r2(net + vat);
+  /* deposits and part payments: what has come in, what is still owed, and what is left of the deposit asked for */
+  const sofar = r2((inv.payments || []).reduce((a, p) => a + Math.max(numOf(p.a), 0), 0));
+  const received = inv.paid ? total : Math.min(sofar, total), balance = r2(total - received);
+  const dep = depAmt(total, inv.depPct), depOwed = inv.paid ? 0 : Math.max(r2(dep - received), 0);
+  return { sub, disc, net, rate, vat, total, received, balance, dep, depOwed };
 }
+const depPctOf = v => Math.min(Math.max(numOf(v), 0), 100);
+const depAmt = (total, pct) => r2(total * depPctOf(pct) / 100);
 
 /* ext = { doc, addPage } draws this invoice into an existing PDF (used by the bulk print) instead of making its own */
 async function buildInvPdf(inv, s, ext) {
@@ -162,12 +169,24 @@ async function buildInvPdf(inv, s, ext) {
     if (inv.paidDate) { doc.setFontSize(7); doc.text(ukd(inv.paidDate), M + 25, y - 9, { align: 'center' }); }
     doc.setLineWidth(0.25);
   }
+  if (!inv.paid && T.received > 0) {   // part paid: show what has come in and what is left
+    const got = (inv.payments || []).filter(p => numOf(p.a) > 0);
+    ensure(got.length * 7 + 9);
+    got.forEach(p => {
+      y += 1; doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GREY); doc.text('Received' + (p.date ? ' ' + ukd(p.date) : ''), tx, y + 4.4);
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(...GREEN); doc.text('-' + money(p.a), W - M - 2, y + 4.4, { align: 'right' }); y += 6;
+    });
+    y += 2; doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...INK); doc.text('BALANCE TO PAY', tx, y + 5); doc.setFontSize(12); doc.text(money(T.balance), W - M - 2, y + 5, { align: 'right' }); y += 8;
+  }
   y += 8;
 
   /* payment details */
   const pay = [];
   if (!inv.paid) {
-    pay.push({ t: `Please pay by ${ukd(inv.due)} using reference ${inv.number}.`, b: 1 });
+    if (T.depOwed > 0) {
+      pay.push({ t: `Please pay the deposit of ${money(T.depOwed)} by ${ukd(inv.due)} using reference ${inv.number}.`, b: 1 });
+      pay.push({ t: `The remaining ${money(r2(T.balance - T.depOwed))} is due when the work is complete.` });
+    } else pay.push({ t: T.received > 0 ? `Please pay the balance of ${money(T.balance)} by ${ukd(inv.due)} using reference ${inv.number}.` : `Please pay by ${ukd(inv.due)} using reference ${inv.number}.`, b: 1 });
     if (s.accName || s.sortCode || s.accNo) {
       if (s.bankName) pay.push({ t: 'Bank: ' + s.bankName });
       if (s.accName) pay.push({ t: 'Account name: ' + s.accName });

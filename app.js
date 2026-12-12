@@ -292,8 +292,8 @@ function newRecord(customer, type) {
   if (type === 'oiltank') return newTankRecord(customer);
   if (OFORM.SPECS[type]) return newOFRecord(customer, type);
   if (type === 'commission') return newComRecord(customer);
-  if (type === 'quote') return newQuoRecord(customer);
-  if (type === 'gquote') { const q = newQuoRecord(customer); q.general = true; q.title = ''; q.scope = ''; q.labourDesc = 'Labour'; return q; }
+  if (type === 'quote') return Object.assign(newQuoRecord(customer), { depPct: settings.depPct || '' });
+  if (type === 'gquote') { const q = newQuoRecord(customer); q.depPct = settings.depPct || ''; q.general = true; q.title = ''; q.scope = ''; q.labourDesc = 'Labour'; return q; }
   const d = todayISO();
   const n = records.filter(r => typeOf(r) === 'gas' && r.inspectionDate === d).length + 1;
   const rec = {
@@ -923,7 +923,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v327';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v328';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1133,6 +1133,7 @@ function renderSettings(v) {
       <div class="f"><span>Discount type</span><div class="seg">
         <button type="button" class="${settings.discType !== '%' ? 'on' : ''}" data-act="discType" data-t="£">£ off the total</button>
         <button type="button" class="${settings.discType === '%' ? 'on' : ''}" data-act="discType" data-t="%">% off the total</button></div></div>
+      ${f('depPct', 'Deposit on new quotes (%)', { mode: 'decimal', hint: 'For example 50 for half up front. Leave blank for none. You can change it on each quote.' })}
       ${f('discValue', settings.discType === '%' ? 'Discount (%)' : 'Discount (£)', { mode: 'decimal', hint: 'Taken off automatically when two or three services are done on the same visit. You can still change it on each invoice.' })}
       <p class="small muted" style="margin:0">${(() => { const a = numOf(settings.priceGas), b = numOf(settings.priceSvc), c = numOf(settings.priceLeg), all = a + b + c; if (!all) return 'Set the prices above to see an example.'; const d = x => Math.min(settings.discType === '%' ? r2(x * numOf(settings.discValue) / 100) : numOf(settings.discValue), x); return `Example – all three services: ${money(all)} − ${money(d(all))} = <b style="color:var(--txt)">${money(all - d(all))}</b>`; })()}</p>
     </div>
@@ -2109,7 +2110,7 @@ function qPick(kind, idx) {
 }
 function quoTotHtml() {
   const r = ui.rec, T = QUO.totals(r, settings), m = QUO.money;
-  return `<div class="row sp"><span>Subtotal</span><b>${m(T.sub)}</b></div>${T.rate ? `<div class="row sp"><span>VAT at ${T.rate}%</span><b>${m(T.vat)}</b></div>` : ''}<div class="row sp"><span>Total</span><b>${m(T.total)}</b></div>${(() => { const c = QUO.costOf(r); return c === null ? '' : `<p class="small muted" style="margin:10px 0 0">Only you see this. Your cost ${m(c)} · profit ${m(T.sub - c)} (${T.sub ? Math.round((T.sub - c) / T.sub * 100) : 0}%)</p>`; })()}`;
+  return `<div class="row sp"><span>Subtotal</span><b>${m(T.sub)}</b></div>${T.rate ? `<div class="row sp"><span>VAT at ${T.rate}%</span><b>${m(T.vat)}</b></div>` : ''}<div class="row sp"><span>Total</span><b>${m(T.total)}</b></div>${depPctOf(r.depPct) > 0 ? `<div class="row sp"><span>Deposit (${depPctOf(r.depPct)}%)</span><b>${m(depAmt(T.total, r.depPct))}</b></div>` : ''}${(() => { const c = QUO.costOf(r); return c === null ? '' : `<p class="small muted" style="margin:10px 0 0">Only you see this. Your cost ${m(c)} · profit ${m(T.sub - c)} (${T.sub ? Math.round((T.sub - c) / T.sub * 100) : 0}%)</p>`; })()}`;
 }
 const qInList = l => (settings.qList || []).some(x => { const n = String(l.name || '').trim().toLowerCase(); return n && (x.name.toLowerCase() === n || ((x.make ? x.make + ' ' : '') + x.name).toLowerCase() === n); });
 function qCommitTick(l, i) {
@@ -2135,6 +2136,7 @@ function quoExtras() {
   </div>
   <div class="card">${txt('homeNotes', 'Specific to this home (optional, shown on the quote)', { area: 1, rows: 2 })}</div>
   <div class="card">${choice('textSize', 'Text size on the quote (Large is easier for older customers)', ['Normal', 'Large'])}</div>
+  <div class="card">${txt('depPct', 'Deposit to ask for (%) – leave blank for none', { mode: 'decimal', ph: 'e.g. 50' })}</div>
   <div class="card" id="quoTot">${quoTotHtml()}</div>`;
 }
 function comBoiler() {
@@ -2633,7 +2635,7 @@ async function sharePack(sel) {
   const files = parts.map(p => new File([p.blob], p.name, { type: 'application/pdf' }));
   const first = greetName(r0.customer.name), addr = addrLine(r0.jobAddress || '');
   const subject = `${m.map(r => SUBJ[typeOf(r)]).join(', ')} and invoice ${inv.number} – ${addrFirst(r0.jobAddress || '')}`;
-  const text = `Hi ${first},\n\nPlease find attached your records and invoice for ${addr}, carried out on ${ukDate(r0.inspectionDate)}:\n${m.map(r => `- ${docLine(r)}`).join('\n')}\n- Invoice ${inv.number}: ${money(T.total)}${inv.paid ? ' (paid – thank you)' : ', payment due by ' + ukDate(inv.due)}\n\nKind regards,\n${signOff()}`;
+  const text = `Hi ${first},\n\nPlease find attached your records and invoice for ${addr}, carried out on ${ukDate(r0.inspectionDate)}:\n${m.map(r => `- ${docLine(r)}`).join('\n')}\n- Invoice ${inv.number}: ${money(T.total)}${inv.paid ? ' (paid – thank you)' : (T.received > 0 ? ', balance ' + money(T.balance) : '') + ', payment due by ' + ukDate(inv.due)}\n\nKind regards,\n${signOff()}`;
   try { if (canShareFiles({ files })) { await navigator.share({ files, title: subject, text }); markSent(inv); return; } }
   catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
   parts.forEach(p => { const el = document.createElement('a'); el.href = URL.createObjectURL(p.blob); el.download = p.name; document.body.appendChild(el); el.click(); el.remove(); });
@@ -2644,9 +2646,39 @@ async function sharePack(sel) {
 function invTotalsHtml(i) {
   const T = invTotals(i);
   const row = (k, v, c) => `<dt>${k}</dt><dd style="text-align:right;${c ? 'color:' + c : ''}">${v}</dd>`;
+  const part = !i.paid && T.received > 0 ? row('Received so far', '-' + money(T.received), 'var(--ok)') + row('<b>Balance to pay</b>', '<b>' + money(T.balance) + '</b>') : !i.paid && T.depOwed > 0 ? row('Deposit to pay now', money(T.depOwed)) : '';
   return `<dl class="kv" style="grid-template-columns:1fr auto">${row('Subtotal', money(T.sub))}${T.disc > 0 ? row(esc(discName(i)), '-' + money(T.disc), 'var(--ok)') : ''}${T.rate > 0 ? row(`VAT (${T.rate}%)`, money(T.vat)) : ''}
-    <dt style="color:var(--gold2);font-weight:700">Total ${i.paid ? 'paid' : 'due'}</dt><dd style="text-align:right;font-weight:700;font-size:18px">${money(T.total)}</dd></dl>`;
+    <dt style="color:var(--gold2);font-weight:700">Total ${i.paid ? 'paid' : 'due'}</dt><dd style="text-align:right;font-weight:700;font-size:18px">${money(T.total)}</dd>${part}</dl>`;
 }
+/* deposit asked for, and money received in parts */
+function depCard(i) {
+  const T = invTotals(i), got = i.payments || [];
+  return `<h2>Deposit and part payments</h2><div class="card">
+    ${i.paid ? '' : inf('depPct', 'Deposit to ask for (%)', { mode: 'decimal', hint: T.dep > 0 ? 'That is ' + money(T.dep) + '.' : 'Leave blank for none.' })}
+    ${got.map((p, k) => `<div class="row sp" style="margin-bottom:8px"><span>${money(p.a)} received ${p.date ? ukDate(p.date) : ''}</span><button type="button" class="btn ghost" data-act="payRm" data-i="${k}">Remove</button></div>`).join('')}
+    ${i.paid ? (got.length ? '' : '<p class="small muted" style="margin:0">This invoice is paid in full.</p>') : `<div class="row"><label class="f grow"><span>Amount received (£)</span><input id="payAmt" inputmode="decimal" value="${T.depOwed > 0 ? T.depOwed.toFixed(2) : ''}"></label><label class="f grow"><span>Date</span><input id="payDate" type="date" value="${todayISO()}"></label></div>
+    <button type="button" class="btn block" data-act="payAdd">Record this payment</button>`}
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-act="payAdd"], [data-act="payRm"]'); if (!b || !ui.inv) return;
+  e.stopImmediatePropagation();
+  if (CLOUD.locked()) { lockedMsg(); return; }
+  const i = ui.inv;
+  if (b.dataset.act === 'payAdd') {
+    const a = r2(numOf($('#payAmt').value)), left = invTotals(i).balance;
+    if (a <= 0) { toast('Type the amount you received'); return; }
+    if (a > left) { toast('That is more than the ' + money(left) + ' left to pay'); return; }
+    (i.payments = i.payments || []).push({ a: a.toFixed(2), date: $('#payDate').value || todayISO() });
+    if (invTotals(i).balance <= 0) { i.paid = true; i.paidDate = $('#payDate').value || todayISO(); toast('Paid in full'); }
+    else toast('Recorded. ' + money(invTotals(i).balance) + ' left to pay');
+  } else {
+    if (!confirm('Remove this payment?')) return;
+    i.payments.splice(+b.dataset.i, 1);
+    if (i.paid && invTotals({ ...i, paid: false }).balance > 0) { i.paid = false; i.paidDate = ''; i.payMethod = ''; }
+  }
+  ui.invPdf = null; persistInv(i); const y = window.scrollY; render(); window.scrollTo(0, y);
+}, true);
 function invPdfHtml() {
   const i = ui.inv, p = ui.invPdf && ui.invPdf.id === i.id ? ui.invPdf : null;
   if (!p) return `<button class="btn gold block" data-act="invMakePdf">Create invoice PDF</button>`;
@@ -2700,7 +2732,7 @@ function renderInvoices(v) {
   if (ui.invTab === 'quotes') return renderQuotes(v);
   const f = ui.invFilter, list = [...invoices].sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number));
   const open = invoices.filter(i => !i.paid), late = open.filter(i => invStatus(i) === 'overdue');
-  const owed = open.reduce((a, i) => a + invTotals(i).total, 0);
+  const owed = open.reduce((a, i) => a + invTotals(i).balance, 0);
   const shown = list.filter(i => f === 'all' || (f === 'unpaid' && !i.paid) || (f === 'paid' && i.paid) || (f === 'overdue' && !i.paid && invStatus(i) === 'overdue'));
   if (f === 'overdue') shown.sort((x, y) => (x.due || '').localeCompare(y.due || ''));
   const chip = (k, l) => `<button class="chip ${f === k ? 'on' : ''}" data-act="invFilter" data-f="${k}">${l}</button>`;
@@ -2709,7 +2741,7 @@ function renderInvoices(v) {
     ${invTabs()}
     <div class="card"><div class="row sp"><div><div class="small muted">Outstanding</div><div style="font-size:24px;font-weight:700;color:var(--gold2)">${money(owed)}</div></div>
       <div style="text-align:right"><div class="small muted">${open.length} unpaid</div>${late.length ? `<div class="small" style="color:var(--bad);font-weight:700">${late.length} overdue</div>` : ''}</div></div></div>
-    ${late.length ? `<div class="card" style="border-color:var(--bad)"><div class="row sp"><b>${money(late.reduce((a, i) => a + invTotals(i).total, 0))} overdue</b><span class="small muted">${late.length} invoice${late.length === 1 ? '' : 's'}</span></div><button type="button" class="btn gold block" style="margin-top:10px" data-act="chaseAll">Chase ${late.length === 1 ? 'it' : 'them'}</button><p class="small muted" style="margin:8px 0 0">You choose Text, WhatsApp or Email. Nothing is sent until you tap send.</p></div>` : ''}
+    ${late.length ? `<div class="card" style="border-color:var(--bad)"><div class="row sp"><b>${money(late.reduce((a, i) => a + invTotals(i).balance, 0))} overdue</b><span class="small muted">${late.length} invoice${late.length === 1 ? '' : 's'}</span></div><button type="button" class="btn gold block" style="margin-top:10px" data-act="chaseAll">Chase ${late.length === 1 ? 'it' : 'them'}</button><p class="small muted" style="margin:8px 0 0">You choose Text, WhatsApp or Email. Nothing is sent until you tap send.</p></div>` : ''}
     <button class="btn gold block" data-act="newInvBlank">+ New invoice</button>
     <div style="height:8px"></div>
     <button class="btn block" data-act="prtOpen">Print for accountant (VAT quarter / bulk)</button>
@@ -2721,7 +2753,7 @@ function renderInvoices(v) {
       <button class="item" data-act="openInv" data-id="${i.id}">
         <div class="row sp"><span class="t">${esc(i.customer.name || 'No customer')}</span><span class="badge ${invStatus(i)}">${invStatus(i) === 'overdue' && typeof daysLate === 'function' ? daysLate(i) + (daysLate(i) === 1 ? ' day late' : ' days late') : invStatus(i)}</span></div>
         <div class="s">${esc(addrFirst(i.jobAddress || '') || 'No address')}${i.chases ? ' · chased ' + i.chases + '×' : ''}</div>
-        <div class="row sp"><span class="s">${esc(i.number)} · ${ukDate(i.date)}${i.paid ? '' : ' · due ' + ukDate(i.due)}</span><span class="t">${money(invTotals(i).total)}</span></div>
+        <div class="row sp"><span class="s">${esc(i.number)} · ${ukDate(i.date)}${i.paid ? '' : ' · due ' + ukDate(i.due)}</span><span class="t">${money(invTotals(i).total)}${!i.paid && invTotals(i).received > 0 ? `<small class="muted"> · ${money(invTotals(i).balance)} left</small>` : ''}</span></div>
       </button>`).join('') : `<div class="empty">${invoices.length ? 'No invoices in this view.' : 'No invoices yet.<br>Finish a visit and tap “Create invoice” on the last screen, or start one here.'}</div>`}`;
 }
 
@@ -2780,6 +2812,7 @@ function renderInvEdit(v) {
       ${inf('notes', 'Note on the invoice (optional)', { area: 1, rows: 3 })}
     </div>
     <div class="card" id="invTotals">${invTotalsHtml(i)}</div>
+    ${depCard(i)}
     <div style="height:14px"></div>
     <div id="invPdfBox">${invPdfHtml()}</div>
     <div style="height:14px"></div>
@@ -2810,7 +2843,7 @@ async function invMakePdf() {
 /* ---------- overdue invoices: payment reminder wording, the "send a reminder?" question, and the reminder email itself ---------- */
 const INVREM_DEFAULT = 'Hi {name},\n\nI hope you are well. This is a friendly reminder that invoice {number} for {amount}{address} was due on {due} and I have not yet received payment. I have attached a copy.\n\nIf you have already paid, thank you, and please ignore this message. Otherwise I would be grateful if you could arrange payment as soon as you can.\n\nKind regards,\n{signoff}';
 function invRemText(i) {
-  const addr = addrLine(i.jobAddress || ''), map = { name: greetName(i.customer.name), number: i.number, amount: money(invTotals(i).total), due: ukDate(i.due), business: settings.businessName || '', address: addr ? ' for the work at ' + addr : '', signoff: signOff() };
+  const addr = addrLine(i.jobAddress || ''), map = { name: greetName(i.customer.name), number: i.number, amount: money(invTotals(i).balance), due: ukDate(i.due), business: settings.businessName || '', address: addr ? ' for the work at ' + addr : '', signoff: signOff() };
   return (settings.invRemText || INVREM_DEFAULT).replace(/\{(name|number|amount|due|business|address|signoff)\}/gi, (m, k) => map[k.toLowerCase()]);
 }
 const invOverdueAsk = () => settings.invAsk === 'off' ? [] : invoices.filter(i => !i.paid && i.due && i.due < todayISO() && !(i.snooze && i.snooze > todayISO())).sort((x, y) => x.due.localeCompare(y.due));
@@ -2832,7 +2865,7 @@ function invAskShow(id, step) {
   const i = invoices.find(x => x.id === id); if (!i) return;
   const days = Math.max(1, Math.round((Date.parse(todayISO()) - Date.parse(i.due)) / 86400000));
   const d = document.createElement('div'); d.id = 'askBox';
-  const head = `<div class="insthead"><div><b>Invoice ${esc(i.number)} is overdue</b><span>${esc(i.customer.name || 'Customer')} · ${money(invTotals(i).total)} · due ${ukDate(i.due)} (${days} day${days === 1 ? '' : 's'} ago)</span></div></div>`;
+  const head = `<div class="insthead"><div><b>Invoice ${esc(i.number)} is overdue</b><span>${esc(i.customer.name || 'Customer')} · ${money(invTotals(i).balance)} · due ${ukDate(i.due)} (${days} day${days === 1 ? '' : 's'} ago)</span></div></div>`;
   d.innerHTML = step === 'paid'
     ? `<div class="instbox">${head}<p class="small">Has this invoice been paid?</p>
       <button class="btn gold block" data-act="invAskPaid" data-id="${i.id}">Yes, it was paid today</button><div style="height:8px"></div>
@@ -2869,7 +2902,7 @@ async function invShare() {
   const file = new File([blob], name, { type: 'application/pdf' });
   const first = greetName(i.customer.name), addr = addrLine(i.jobAddress || '');
   const subject = `Invoice ${i.number} – ${settings.businessName}`;
-  const text = `Hi ${first},\n\nPlease find attached invoice ${i.number}${addr ? ' for the work at ' + addr : ''}.\n${i.paid ? 'This invoice has been paid – thank you.' : `Total due: ${money(T.total)}\nPayment is due by ${ukDate(i.due)}.`}\n\nKind regards,\n${signOff()}`;
+  const text = `Hi ${first},\n\nPlease find attached invoice ${i.number}${addr ? ' for the work at ' + addr : ''}.\n${i.paid ? 'This invoice has been paid – thank you.' : T.depOwed > 0 ? `Total: ${money(T.total)}\nDeposit due by ${ukDate(i.due)}: ${money(T.depOwed)}\nThe rest is due when the work is complete.` : `${T.received > 0 ? 'Balance due' : 'Total due'}: ${money(T.balance)}\nPayment is due by ${ukDate(i.due)}.`}\n\nKind regards,\n${signOff()}`;
   try { if (canShareFiles({ files: [file] })) { await navigator.share({ files: [file], title: subject, text }); markSent(i); return; } }
   catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
   invDownload();
@@ -2997,7 +3030,7 @@ function initSigs() {
 
 /* ---------- events ---------- */
 /* when the subscription has ended the app is read-only: look, download and export, but no new or changed records */
-const LOCKED_WRITES = new Set(['qSentToggle', 'invDiscMode', 'invPlPick', 'impGo', 'bookSave', 'bookInvoice', 'bookStart', 'bookFromPick', 'custNoRem', 'newRec', 'pickGo', 'newCust', 'editCust', 'saveCust', 'recForCust', 'delCust', 'delRec', 'delDraft', 'addWarn', 'addOilWarn', 'rmWarn', 'newInvBlank', 'invFromVisit', 'invAddLine', 'invRmLine', 'invPaid', 'invPaidVisit', 'invSentVisit', 'invMakePdf', 'invPrep', 'invDel', 'sameName', 'engSigTog', 'engSigUse', 'invNone', 'invNoneVisit', 'invUndoNone', 'discType', 'vatReg', 'sigClear', 'photoRm', 'legAddDef', 'legRmDef', 'legAuto', 'ageUnknown', 'mfrOther', 'tightTimer', 'calcToggle', 'calcSet', 'calcTimer', 'calcUse', 'sameAddr', 'sameBill', 'copyPrev', 'pickProp', 'pickSug', 'pickCustId', 'goIssue', 'favCust', 'rmCoLogo', 'rmLogo', 'invMethod', 'invPickCust', 'invPickProp', 'invPickSug']);
+const LOCKED_WRITES = new Set(['qSentToggle', 'invDiscMode', 'invPlPick', 'impGo', 'bookSave', 'bookInvoice', 'bookStart', 'bookFromPick', 'custNoRem', 'newRec', 'pickGo', 'newCust', 'editCust', 'saveCust', 'recForCust', 'delCust', 'delRec', 'delDraft', 'addWarn', 'addOilWarn', 'rmWarn', 'newInvBlank', 'invFromVisit', 'invAddLine', 'invRmLine', 'invPaid', 'invPaidVisit', 'payAdd', 'payRm', 'invSentVisit', 'invMakePdf', 'invPrep', 'invDel', 'sameName', 'engSigTog', 'engSigUse', 'invNone', 'invNoneVisit', 'invUndoNone', 'discType', 'vatReg', 'sigClear', 'photoRm', 'legAddDef', 'legRmDef', 'legAuto', 'ageUnknown', 'mfrOther', 'tightTimer', 'calcToggle', 'calcSet', 'calcTimer', 'calcUse', 'sameAddr', 'sameBill', 'copyPrev', 'pickProp', 'pickSug', 'pickCustId', 'goIssue', 'favCust', 'rmCoLogo', 'rmLogo', 'invMethod', 'invPickCust', 'invPickProp', 'invPickSug']);
 const lockedMsg = () => toast('Your subscription has ended. Subscribe to create or change records.');
 document.addEventListener('click', async e => {
   /* tap the logo / name at the top to go back to the home screen – a form you are part way through is kept as a draft */

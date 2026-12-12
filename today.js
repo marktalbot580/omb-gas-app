@@ -26,7 +26,7 @@ function minsText(b) {
 }
 const daysLate = i => Math.max(0, Math.round((Date.parse(todayISO()) - Date.parse(i.due)) / 864e5));
 const overdueInvs = () => invoices.filter(i => !i.paid && i.due && i.due < todayISO()).sort((a, b) => a.due.localeCompare(b.due));
-const owedLate = () => overdueInvs().reduce((a, i) => a + invTotals(i).total, 0);
+const owedLate = () => overdueInvs().reduce((a, i) => a + invTotals(i).balance, 0);
 const dueSoon = () => { try { return remItems().filter(x => x.days <= 7); } catch (e) { return []; } };
 function setupItems() {
   const oil = workType() === 'oil', ac = workType() === 'ac', regOk = ac ? !!settings.engineerName : oil ? !!(settings.oftecReg && settings.engineerName) : !!(settings.gasSafeReg && settings.gasSafeId && settings.engineerName);
@@ -72,7 +72,7 @@ function todayHtml0() {
       ${soon.slice(0, 3).map(x => `<button type="button" class="line" data-act="remOpen"><span class="main"><b>${esc(x.name || 'No name')}</b><span>${esc(REM_WHAT[x.t] || '')}</span></span><span class="tag ${x.days <= 0 ? 'bad' : 'warn'}"><i></i>${x.days < 0 ? -x.days + ' days late' : x.days === 0 ? 'Today' : x.days + (x.days === 1 ? ' day' : ' days')}</span></button>`).join('')}` : ''}
     ${!soon.length && remCount() ? `<button type="button" class="btn block" data-act="remOpen" style="margin-top:12px">Annual checks due (${remCount()})</button>` : ''}
     ${late.length ? `<div class="sechead"><h2>Overdue invoices</h2><button type="button" class="btn" data-act="invOverdueView">${money(owedLate())}</button></div>
-      ${late.slice(0, 3).map(i => `<div class="line"><span class="main" role="button" tabindex="0" style="cursor:pointer" data-act="openInv" data-id="${i.id}"><b>${esc(i.customer.name || 'No customer')} · ${money(invTotals(i).total)}</b><span>${esc(i.number)} · ${daysLate(i)} day${daysLate(i) === 1 ? '' : 's'} late${i.chases ? ' · chased ' + i.chases + '×' : ''}</span></span><button type="button" class="btn" data-act="chaseOpen" data-id="${i.id}">Chase</button></div>`).join('')}
+      ${late.slice(0, 3).map(i => `<div class="line"><span class="main" role="button" tabindex="0" style="cursor:pointer" data-act="openInv" data-id="${i.id}"><b>${esc(i.customer.name || 'No customer')} · ${money(invTotals(i).balance)}</b><span>${esc(i.number)} · ${daysLate(i)} day${daysLate(i) === 1 ? '' : 's'} late${i.chases ? ' · chased ' + i.chases + '×' : ''}</span></span><button type="button" class="btn" data-act="chaseOpen" data-id="${i.id}">Chase</button></div>`).join('')}
       ${late.length > 3 ? `<button type="button" class="btn block" data-act="invOverdueView">See all ${late.length} overdue</button>` : ''}` : ''}`;
 }
 document.addEventListener('click', e => {
@@ -109,7 +109,7 @@ function showChase(id) {
   const qi = chaseQ.indexOf(id), more = qi >= 0 && qi < chaseQ.length - 1;
   const d = document.createElement('div'); d.id = 'chaseSheet'; d.className = 'sheetbg';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Chase invoice"><div class="grab"></div>
-    ${qi >= 0 && chaseQ.length > 1 ? `<p class="small muted" style="margin:0 0 4px">Invoice ${qi + 1} of ${chaseQ.length}</p>` : ''}<h2>${esc((i.customer || {}).name || 'Customer')} · ${money(invTotals(i).total)}</h2>
+    ${qi >= 0 && chaseQ.length > 1 ? `<p class="small muted" style="margin:0 0 4px">Invoice ${qi + 1} of ${chaseQ.length}</p>` : ''}<h2>${esc((i.customer || {}).name || 'Customer')} · ${money(invTotals(i).balance)}</h2>
     <p class="muted" style="margin:0 0 10px">${esc(i.number)} · ${late} day${late === 1 ? '' : 's'} late${i.chases ? ' · chased ' + i.chases + '×' : ''}${i.remindedAt ? ', last ' + esc(ukDate(i.remindedAt)) : ''}</p>
     <div class="card small" style="white-space:pre-wrap;max-height:30vh;overflow:auto">${esc(invRemText(i))}</div>
     ${ph ? `<button type="button" class="btn gold block" data-act="chaseGo" data-how="sms" data-id="${i.id}">Text</button><div style="height:8px"></div><button type="button" class="btn block" data-act="chaseGo" data-how="wa" data-id="${i.id}">WhatsApp</button><div style="height:8px"></div>` : ''}
@@ -147,7 +147,7 @@ function invoiceFromQuote(q) {
   inv.lines = QUO.rows(q).map(x => ({ d: x.d, q: String(x.q), p: String(x.p) }));
   if (!inv.lines.length) inv.lines = [{ d: q.general ? (q.title || 'Quoted work') : 'Boiler installation', q: '1', p: '' }];
   inv.customerId = q.customerId || ''; inv.customer = { name: (cu && cu.name) || c.name || '', phone: (cu && cu.phone) || c.phone || '', email: (cu && cu.email) || c.email || '', billing: c.billing || (cu && cu.billing) || '' };
-  inv.jobAddress = q.jobAddress || ''; inv.workDate = todayISO(); inv.fromQuote = q.id; inv.notes = inv.notes || ('Quote ' + (q.ref || ''));
+  inv.jobAddress = q.jobAddress || ''; inv.workDate = todayISO(); inv.fromQuote = q.id; inv.depPct = q.depPct || ''; inv.notes = inv.notes || ('Quote ' + (q.ref || ''));
   persistInv(inv); q.qInv = inv.id; persistRec(q);
   return inv;
 }

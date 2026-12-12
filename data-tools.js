@@ -94,7 +94,7 @@ const sumYears = () => { const y = new Set([todayISO().slice(0, 4)]); invoices.f
 function sumData(y) {
   const inv = invoices.filter(i => (i.date || '').startsWith(y)), months = Array.from({ length: 12 }, () => ({ n: 0, net: 0, vat: 0, total: 0, paid: 0 }));
   const tot = { n: 0, net: 0, vat: 0, total: 0, paid: 0 };
-  inv.forEach(i => { const T = invTotals(i), m = months[+i.date.slice(5, 7) - 1]; [m, tot].forEach(o => { o.n++; o.net += T.net; o.vat += T.vat; o.total += T.total; if (i.paid) o.paid += T.total; }); });
+  inv.forEach(i => { const T = invTotals(i), m = months[+i.date.slice(5, 7) - 1]; [m, tot].forEach(o => { o.n++; o.net += T.net; o.vat += T.vat; o.total += T.total; o.paid += T.received; }); });
   const jobs = {}; records.filter(r => r.status === 'complete' && (r.inspectionDate || '').startsWith(y)).forEach(r => { const k = FORM_SHORT[typeOf(r)] || typeOf(r); jobs[k] = (jobs[k] || 0) + 1; });
   return { inv, months, tot, jobs };
 }

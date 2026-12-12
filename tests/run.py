@@ -651,6 +651,24 @@ def run():
         check('no page errors with the laptop extras', not errs, errs)
         ctx.close()
 
+        # ---------- deposits and part payments ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, "settings.depPct='50'; saveSettings()")
+        check('new quotes pick up the usual deposit', ev(pg, "newRecord(null,'quote').depPct==='50' && newRecord(null,'gquote').depPct==='50'"))
+        ev(pg, """(()=>{ const q=newRecord({id:'c1',name:'Ann Carter'},'gquote'); q.lines=[]; q.labourPrice='1000'; records.push(q); const i=invoiceFromQuote(q); i.id='d1'; persistInv(i); invGo(i,'invoices'); })()""")
+        check('invoice from a quote asks for the deposit', ev(pg, "invTotals(ui.inv).depOwed===invTotals(ui.inv).total/2 && numOf(document.querySelector('#payAmt').value)===invTotals(ui.inv).total/2"))
+        pg.click('[data-act=payAdd]')
+        check('a part payment leaves the balance owing', ev(pg, "!ui.inv.paid && invTotals(ui.inv).balance===invTotals(ui.inv).total/2 && invTotals(ui.inv).depOwed===0"))
+        check('part paid invoice PDF builds', ev(pg, "(async()=>(await buildInvPdf(ui.inv,settings)).size>3000)()"))
+        pg.fill('#payAmt', '999999'); pg.click('[data-act=payAdd]')
+        check('cannot record more than is left', ev(pg, "ui.inv.payments.length===1"))
+        ev(pg, "document.querySelector('#payAmt').value=invTotals(ui.inv).balance.toFixed(2)"); pg.click('[data-act=payAdd]')
+        check('paying the rest marks it paid', ev(pg, "ui.inv.paid && invTotals(ui.inv).balance===0"))
+        pg.click('[data-act=payRm][data-i="1"]')
+        check('removing a payment makes it unpaid again', ev(pg, "!ui.inv.paid && invTotals(ui.inv).balance===invTotals(ui.inv).total/2"))
+        check('no page errors with deposits', not errs, errs)
+        ctx.close()
+
         # ---------- 12v. oil forms and the work type setting ----------
         ctx, pg, errs = fresh(b)
         ev(pg, "settings.oftecReg='R12345'; saveSettings()")

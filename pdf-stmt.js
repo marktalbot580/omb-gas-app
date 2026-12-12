@@ -14,7 +14,7 @@ async function buildStatementPdf(list, s, o) {
   const rows = sorted.map(i => ({ i, T: invTotals(i) }));
   const sum = k => r2(rows.reduce((a, r) => a + r.T[k], 0));
   const net = sum('net'), vat = sum('vat'), gross = sum('total');
-  const paidGross = r2(rows.filter(r => r.i.paid).reduce((a, r) => a + r.T.total, 0)), openGross = r2(gross - paidGross);
+  const paidGross = r2(rows.reduce((a, r) => a + r.T.received, 0)), openGross = r2(gross - paidGross);
   let y = 0;
 
   const txt = (t, x, yy, fs, style, col, align) => { doc.setFont('helvetica', style || 'normal'); doc.setFontSize(fs); doc.setTextColor(...(col || INK)); doc.text(String(t), x, yy, align ? { align } : undefined); };
