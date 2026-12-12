@@ -93,8 +93,16 @@ function bkCancelled(b) {
   if (c.tell === 'changed' && c.wasAt) { [c.date, c.time] = c.wasAt.split(' '); c.auto = false; }
   if (!bkOpenJob(c)) return;
   bkContact(c); c.tell = 'cancelled';
-  if (!bkCanTell(c)) { toast('Deleted. No mobile number or email saved, so tell them another way'); return; }
   bkGone.set(c.id, c); tellAsk([c.id]);
+}
+/* a typed address is kept on the appointment and on the customer's card, so it is only asked for once */
+function bkSaveEmail(b, addr) {
+  b.email = addr;
+  const n = String(b.name || '').trim().toLowerCase(), same = n ? customers.filter(x => String(x.name || '').trim().toLowerCase() === n) : [];
+  const c = customers.find(x => x.id === b.customerId) || (same.length === 1 ? same[0] : null);
+  if (c && !String(c.email || '').trim()) { c.email = addr; c.updated = Date.now(); c._dirty = true; saveCustomers(); }
+  if (b.tell !== 'cancelled') { b.updated = Date.now(); saveBookings(); if (ui.book && ui.book.id === b.id) ui.book.email = addr; }
+  syncAll();
 }
 function tellText(b) {
   const first = greetName(b.name), job = bkLabel(b).toLowerCase(), dayOnly = bkDayOnly(b), when = dayLong(b.date) + (dayOnly ? '' : ' at ' + b.time);
@@ -110,7 +118,8 @@ function tellWays(b) {
   const body = encodeURIComponent(tellText(b)), ph = String(b.phone || '').replace(/[^\d+]/g, ''), mob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), big = 'style="display:block;text-align:center;text-decoration:none;margin-top:8px"';
   const sms = !isMobileNo(b.phone) ? '' : mob ? `<a class="btn gold block" ${big} data-act="tellSent" data-id="${b.id}" href="sms:${ph}?&body=${body}">${tellLabel(b, 'Text')}</a>`
     : `<button type="button" class="btn gold block" style="margin-top:8px" data-act="tellSent" data-copy="1" data-id="${b.id}">${tellLabel(b, 'Text')}</button>`;
-  const mail = String(b.email || '').trim() ? `<a class="btn ${sms ? '' : 'gold '}block" ${big} data-act="tellSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': ' + (b.tell === 'cancelled' ? 'appointment cancelled' : 'your appointment'))}&body=${body}">${tellLabel(b, 'Email')}</a>` : '';
+  const mail = String(b.email || '').trim() ? `<a class="btn ${sms ? '' : 'gold '}block" ${big} data-act="tellSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': ' + (b.tell === 'cancelled' ? 'appointment cancelled' : 'your appointment'))}&body=${body}">${tellLabel(b, 'Email')}</a>`
+    : `<button type="button" class="btn block" style="margin-top:8px" data-act="tellAddEmail" data-id="${b.id}">${tellLabel(b, 'Email')}</button>`;
   return sms + mail;
 }
 function tellAsk(ids) {
@@ -118,19 +127,30 @@ function tellAsk(ids) {
   const list = ids.map(tellFind).filter(b => b && b.tell && bkOpenJob(b)); if (!list.length) return;
   const one = list.length === 1, d = document.createElement('div'); d.id = 'tellSheet'; d.className = 'sheetbg';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Tell the customer"><div class="grab"></div><h2>${one ? 'Tell ' + esc(list[0].name || 'the customer') + (list[0].tell === 'cancelled' ? ' it is cancelled?' : '?') : 'Tell your customers?'}</h2>
-    ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${bkCanTell(b) ? tellWays(b) : `<p class="small" style="margin:6px 0 0">No mobile number or email saved, so they cannot be told from here.</p><button type="button" class="btn gold block" style="margin-top:8px" data-act="tellEdit" data-id="${b.id}">Add their number</button>`}</div>`).join('')}
+    ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${bkCanTell(b) ? tellWays(b) : `<p class="small" style="margin:6px 0 0">No mobile number or email saved, so they cannot be told from here.</p>${b.tell === 'cancelled' ? '' : `<button type="button" class="btn gold block" style="margin-top:8px" data-act="tellEdit" data-id="${b.id}">Add their number</button>`}${tellWays(b)}`}</div>`).join('')}
     <button type="button" class="btn block" data-act="tellClose" style="margin-top:4px">${one ? 'Not now' : 'Done'}</button></div>`;
   document.body.appendChild(d);
 }
 document.addEventListener('click', e => {
   const bg = document.getElementById('tellSheet');
   if (bg && e.target === bg) { bg.remove(); return; }
-  const el = e.target.closest && e.target.closest('[data-act="tellSent"], [data-act="tellClose"], [data-act="tellOpen"], [data-act="tellEdit"]'); if (!el) return;
+  const el = e.target.closest && e.target.closest('[data-act="tellSent"], [data-act="tellClose"], [data-act="tellOpen"], [data-act="tellEdit"], [data-act="tellAddEmail"], [data-act="tellSaveEmail"]'); if (!el) return;
   if (el.dataset.act !== 'tellSent') e.stopImmediatePropagation();   // a send link carries on, so the chosen email program (Settings > Messages) still opens it
   if (el.dataset.act === 'tellClose') { if (bg) bg.remove(); return; }
   if (el.dataset.act === 'tellOpen') { tellAsk([el.dataset.id]); return; }
   const b = tellFind(el.dataset.id); if (!b) return;
   if (el.dataset.act === 'tellEdit') { if (bg) bg.remove(); ui.book = { ...b, types: [...(b.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); window.scrollTo(0, 0); return; }
+  if (el.dataset.act === 'tellAddEmail') {
+    el.outerHTML = `<div class="tellmail" style="margin-top:8px"><label class="f"><span>Their email address</span><input type="email" inputmode="email" autocapitalize="none" autocomplete="off"></label><button type="button" class="btn gold block" data-act="tellSaveEmail" data-id="${b.id}">Save and email</button></div>`;
+    const inp = bg && bg.querySelector('.tellmail input'); if (inp) inp.focus(); return;
+  }
+  if (el.dataset.act === 'tellSaveEmail') {
+    const box = el.closest('.tellmail'), addr = box.querySelector('input').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) { toast('Type their email address first'); return; }
+    bkSaveEmail(b, addr);
+    const tmp = document.createElement('div'); tmp.innerHTML = tellWays(b);
+    const a = tmp.querySelector('a[href^="mailto:"]'); box.replaceWith(a); a.click(); return;   // opens the email straight away
+  }
   if (el.dataset.copy) { const body = tellText(b); try { navigator.clipboard.writeText(body).then(() => toast('Message copied. Paste it into a text to ' + b.phone), () => toast('Texts open on a phone. Use your phone to send it.')); } catch (err) { toast('Texts open on a phone. Use your phone to send it.'); } }
   setTimeout(() => {
     if (b.tell === 'cancelled') { bkGone.delete(b.id); const s = el.closest('#tellSheet'); if (s) s.remove(); return; }
