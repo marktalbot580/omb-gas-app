@@ -1,6 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
-  { v: 'v331', items: ['Suggested wording now brings the price you last charged with it. Change it whenever you need to.', 'New Dashboard button: revenue, money received, jobs, quote win rate, returning customers, days to get paid and more, over 7 days to 12 months, with a graph comparing years.'] },
+  { v: 'v331', items: ['Suggested wording now brings the price you last charged with it. Change it whenever you need to.', 'New Dashboard button: revenue, money received, jobs, quote win rate, returning customers, days to get paid and more, over 7 days to 12 months, with a graph comparing years. It also shows how many gas safety checks, boiler services and other forms you have done.'] },
   { v: 'v330', items: ['Invoices and quotes finish your wording from what you have typed before. Press Tab on a laptop, or tap the suggestion on a phone.'] },
   { v: 'v329', items: ['Quotes with a deposit now explain it under “Ready to go ahead?”.'] },
   { v: 'v328', items: ['Deposits: ask for a percentage up front on a quote (set your usual figure in Settings > Money).', 'Invoices can record part payments and show the balance still to pay.'] },

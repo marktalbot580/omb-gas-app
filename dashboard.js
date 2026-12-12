@@ -43,8 +43,10 @@
     const waits = invoices.filter(i => i.paid && inside(i.paidDate) && i.date).map(i => Math.max(0, Math.round((Date.parse(i.paidDate) - Date.parse(i.date)) / 864e5)));
     const cust = new Map();
     inv.forEach(i => { const n = String((i.customer || {}).name || '').trim() || 'No name', k = who(i) || n, c = cust.get(k) || { l: n, v: 0 }; c.v = r2(c.v + invTotals(i).total); cust.set(k, c); });
+    const work = {};
+    records.filter(r => r.status === 'complete' && typeOf(r) !== 'quote' && inside(r.inspectionDate)).forEach(r => { const t = typeOf(r); work[t] = (work[t] || 0) + 1; });
     return {
-      revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
+      work, revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
       jobs: jobs.length, invoices: inv.length, average: inv.length ? r2(revenue / inv.length) : null,
       winRate: yes.length + no.length ? Math.round(yes.length / (yes.length + no.length) * 100) : null,
       returning: custs.length ? Math.round(back2.length / custs.length * 100) : null,
@@ -52,6 +54,14 @@
       quotes: { all: qv(quotes), yes: qv(yes), no: qv(no), wait: qv(quotes.filter(q => !q.qStatus)) },
       top: [...cust.values()].sort((a, b) => b.v - a.v).slice(0, 5)
     };
+  }
+  /* how many of each form were finished, e.g. gas safety checks and boiler services */
+  const WORK = { gas: 'Gas safety checks', service: 'Boiler services', commission: 'Boiler commissioning', warning: 'Gas warning notices', legionella: 'Legionella risk assessments', aircon: 'Air conditioning', oil: 'Oil boiler services', oiltank: 'Oil tank checks' };
+  const workName = t => WORK[t] || (OFORM.SPECS[t] ? OFORM.SPECS[t].short : FORM_SHORT[t] || t);
+  function workDone(F) {
+    const rows = [...new Set([...Object.keys(F.now.work), ...Object.keys(F.was.work)])].map(t => ({ l: workName(t), n: F.now.work[t] || 0, was: F.was.work[t] || 0 })).sort((a, b) => b.n - a.n || b.was - a.was);
+    const max = Math.max(...rows.map(x => x.n), 1);
+    return rows.map(x => `<div class="fgrow fgwork"><div class="row sp"><span>${esc(x.l)}</span><span><b>${x.n}</b> <small class="muted">${x.was} before</small></span></div><div class="fgtrack"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('');
   }
   function figures(key) {
     const [n, unit] = SPANS[key], today = todayISO(), from = back(today, n, unit), before = back(from, n, unit);
@@ -114,6 +124,7 @@
         ${tile('Days to get paid', or(N.daysToPay, String), change(N.daysToPay, W.daysToPay, days, true))}
         ${tile('Waiting to be paid now', whole(F.owed), `<span class="small ${F.overdue ? '' : 'muted'}" ${F.overdue ? 'style="color:var(--bad);font-weight:700"' : ''}>${F.overdue ? whole(F.overdue) + ' overdue' : 'Nothing overdue'}</span>`)}
       </div>
+      <h2>Work done, last ${words}</h2><div class="card">${workDone(F) || `<p class="small muted" style="margin:0">No finished forms in the last ${words}.</p>`}</div>
       <h2>Invoiced each month</h2>
       ${years.length > 1 ? `<div class="chips">${years.map(y => `<button type="button" class="chip ${y === year ? 'on' : ''}" data-fg="year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}
       <div class="card">${chart(months(year))}</div>
@@ -124,7 +135,7 @@
       </div>
       <h2>Biggest customers, last ${words}</h2><div class="card">${N.top.length ? bars(N.top) : `<p class="small muted" style="margin:0">No invoices in the last ${words}.</p>`}</div>
       <details class="fgtable"><summary>What do these figures mean?</summary>
-        <p class="small muted">A job is one customer on one day. Quote win rate is accepted quotes out of those accepted or declined. Returning customers had a job with you before this period. Days to get paid runs from the invoice date to the day it was marked paid. Profit is not shown, because the app does not record your costs.</p></details>`;
+        <p class="small muted">A job is one customer on one day. Work done counts finished forms, so a gas check and a service on the same visit count once each. Quote win rate is accepted quotes out of those accepted or declined. Returning customers had a job with you before this period. Days to get paid runs from the invoice date to the day it was marked paid. Profit is not shown, because the app does not record your costs.</p></details>`;
   }
   window.renderDash = renderDash;
   window.addEventListener('click', e => {
