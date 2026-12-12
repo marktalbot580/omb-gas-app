@@ -61,9 +61,19 @@ const bkOn = date => bookings.filter(b => b.date === date).sort((a, b) => toMin(
 const bkClash = b => b.status !== 'done' ? bookings.find(x => x.id !== b.id && x.status !== 'done' && !(b.auto && x.auto && x.time === b.time) && x.date === b.date && toMin(x.time) < toMin(b.time) + (+b.mins || 60) && toMin(b.time) < toMin(x.time) + (+x.mins || 60)) : null;
 /* ---------- tell the customer: a ready-written text or email when an appointment is made or its date or time changes. Nothing is sent by itself. ---------- */
 const bkCanTell = b => !!b && b.status !== 'done' && b.date >= localISO() && (isMobileNo(b.phone) || !!String(b.email || '').trim());
+const bkOpenJob = b => !!b && b.status !== 'done' && b.date >= localISO() && !!String(b.name || '').trim();
+/* an appointment saved without a number or email borrows them from the customer's card (by name only when one customer has it) */
+function bkContact(b) {
+  if (!b || isMobileNo(b.phone) || String(b.email || '').trim()) return;
+  const n = String(b.name || '').trim().toLowerCase(), same = n ? customers.filter(x => String(x.name || '').trim().toLowerCase() === n) : [];
+  const c = customers.find(x => x.id === b.customerId) || (same.length === 1 ? same[0] : null); if (!c) return;
+  if (isMobileNo(c.phone)) b.phone = c.phone;
+  if (String(c.email || '').trim()) b.email = c.email;
+}
 /* before: a copy of the appointment as it was (null when new). planned: Plan my day set the time, so it can be quoted */
 function bkFlag(b, before, planned) {
-  if (!bkCanTell(b)) return false;
+  if (!bkOpenJob(b)) return false;
+  bkContact(b);
   if (planned) b.planned = b.date;
   if (!before) b.tell = 'new';
   else if (before.date !== b.date || (before.time !== b.time && (!b.auto || planned))) b.tell = b.tell === 'new' ? 'new' : 'changed';
@@ -88,21 +98,22 @@ function tellWays(b) {
 }
 function tellAsk(ids) {
   const old = document.getElementById('tellSheet'); if (old) old.remove();
-  const list = ids.map(id => bookings.find(b => b.id === id)).filter(b => b && b.tell && bkCanTell(b)); if (!list.length) return;
+  const list = ids.map(id => bookings.find(b => b.id === id)).filter(b => b && b.tell && bkOpenJob(b)); if (!list.length) return;
   const one = list.length === 1, d = document.createElement('div'); d.id = 'tellSheet'; d.className = 'sheetbg';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="Tell the customer"><div class="grab"></div><h2>${one ? 'Tell ' + esc(list[0].name || 'the customer') + '?' : 'Tell your customers?'}</h2>
-    ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${tellWays(b)}</div>`).join('')}
+    ${list.map(b => `<div class="tellrow" style="margin-bottom:12px"><p style="margin:0"><b>${one ? '' : esc(b.name || 'No name') + ' · '}${esc(dayShort(b.date))}${bkDayOnly(b) ? '' : ' at ' + esc(b.time)}</b></p>${bkCanTell(b) ? tellWays(b) : `<p class="small" style="margin:6px 0 0">No mobile number or email saved, so they cannot be told from here.</p><button type="button" class="btn gold block" style="margin-top:8px" data-act="tellEdit" data-id="${b.id}">Add their number</button>`}</div>`).join('')}
     <button type="button" class="btn block" data-act="tellClose" style="margin-top:4px">${one ? 'Not now' : 'Done'}</button></div>`;
   document.body.appendChild(d);
 }
 document.addEventListener('click', e => {
   const bg = document.getElementById('tellSheet');
   if (bg && e.target === bg) { bg.remove(); return; }
-  const el = e.target.closest && e.target.closest('[data-act="tellSent"], [data-act="tellClose"], [data-act="tellOpen"]'); if (!el) return;
-  e.stopImmediatePropagation();   // the link itself still opens the text or email
+  const el = e.target.closest && e.target.closest('[data-act="tellSent"], [data-act="tellClose"], [data-act="tellOpen"], [data-act="tellEdit"]'); if (!el) return;
+  if (el.dataset.act !== 'tellSent') e.stopImmediatePropagation();   // a send link carries on, so the chosen email program (Settings > Messages) still opens it
   if (el.dataset.act === 'tellClose') { if (bg) bg.remove(); return; }
   if (el.dataset.act === 'tellOpen') { tellAsk([el.dataset.id]); return; }
   const b = bookings.find(x => x.id === el.dataset.id); if (!b) return;
+  if (el.dataset.act === 'tellEdit') { if (bg) bg.remove(); ui.book = { ...b, types: [...(b.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); window.scrollTo(0, 0); return; }
   if (el.dataset.copy) { const body = tellText(b); try { navigator.clipboard.writeText(body).then(() => toast('Message copied. Paste it into a text to ' + b.phone), () => toast('Texts open on a phone. Use your phone to send it.')); } catch (err) { toast('Texts open on a phone. Use your phone to send it.'); } }
   setTimeout(() => {
     b.toldDay = bkDayOnly(b); b.tell = ''; b.updated = Date.now(); saveBookings(); syncAll();
@@ -336,7 +347,7 @@ async function calAct(a, b) {
     case 'bookType': { const T = ui.book.types, i = T.indexOf(b.dataset.t); if (i >= 0) T.splice(i, 1); else T.push(b.dataset.t); const y = window.scrollY; render(); window.scrollTo(0, y); return true; }
     case 'bookAuto': { ui.book.auto = !ui.book.auto; const y = window.scrollY; render(); window.scrollTo(0, y); return true; }
     case 'bookOpen': { const x = bookings.find(z => z.id === b.dataset.id); if (x) { ui.book = { ...x, types: [...(x.types || [])] }; ui.bookFrom = ui.view === 'home' ? 'home' : 'cal'; ui.view = 'book'; render(); } return true; }
-    case 'bookSave': { const was = bookings.find(z => z.id === ui.book.id), before = was ? { ...was } : null; if (!bkSave()) return true; const B0 = ui.book, saved = bookings.find(z => z.id === B0.id), ask = bkFlag(saved, before); if (ask) saveBookings(); const d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); if (ask) tellAsk([B0.id]); return true; }
+    case 'bookSave': { const was = bookings.find(z => z.id === ui.book.id), before = was ? { ...was } : null; if (!bkSave()) return true; const B0 = ui.book, saved = bookings.find(z => z.id === B0.id), ask = bkFlag(saved, before) || !!(before && saved.tell && !bkCanTell(before) && bkCanTell(saved)); if (ask) saveBookings(); const d = ui.book.date, t = ui.book.time; ui.pick = ui.bookFrom === 'pick' ? null : ui.pick; ui.cal = { m: d.slice(0, 7), d }; ui.calMode = 'month'; ui.book = null; ui.view = ui.bookFrom === 'due' ? 'due' : ui.bookFrom === 'home' ? 'home' : 'cal'; if (B0.fromQuote) { const qq = records.find(x => x.id === B0.fromQuote); if (qq) { qq.qBooked = d; persistRec(qq); } if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; } if (ui.bookFrom === 'due' && B0.fromRem) { const rr = records.find(x => x.id === B0.fromRem); if (rr) remSetState(rr, 'booked'); } ui.bookFrom = ''; toast('Booked in for ' + dayShort(d) + ' at ' + t); render(); if (ask) tellAsk([B0.id]); return true; }
     case 'bookInvoice': {
       if (typeof CLOUD !== 'undefined' && CLOUD.locked()) { lockedMsg(); return true; }
       const was = bookings.find(x => x.id === ui.book.id), same = was && was.date === ui.book.date && was.time === ui.book.time && (+was.mins || 60) === (+ui.book.mins || 60);   // only ask about a clash if the time has changed

@@ -77,7 +77,7 @@
     saveBookings(); syncAll();
     if ((ui.calMode || '') === 'month') { const c = calState(); c.d = date; c.m = date.slice(0, 7); }
     const y = window.scrollY; render(); window.scrollTo(0, y);
-    toast('Moved to ' + dayShort(date) + ' at ' + time);
+    toast('Moved to ' + dayShort(date) + ' at ' + time + (date < localISO() ? '. That date has passed, so there is no message to send' : ''));
     tellAsk([id]);
   }
   let dragId = null, grab = 0;   // how far down the job you picked it up, so it lands where you put its top

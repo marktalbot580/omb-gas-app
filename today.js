@@ -581,7 +581,7 @@ async function bkMove(id, dir) {
     const told = seq.filter(x => x.time !== was.get(x.id).time && bkFlag(x, was.get(x.id))).map(x => x.id);
     saveBookings(); if (typeof syncAll === 'function') syncAll();
     const y = window.scrollY; render(); window.scrollTo(0, y); tellAsk(told);
-    toast(failed ? 'Moved. Drive times were not available, so the jobs are back to back' : 'Moved. Times updated with the drive between jobs');
+    toast(b.date < localISO() ? 'Moved. That date has passed, so there is no message to send' : failed ? 'Moved. Drive times were not available, so the jobs are back to back' : 'Moved. Times updated with the drive between jobs');
   } finally { _moving = false; }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="bookMove"]'); if (!b || b.disabled) return; e.stopImmediatePropagation(); e.preventDefault(); bkMove(b.dataset.id, +b.dataset.dir); }, true);
