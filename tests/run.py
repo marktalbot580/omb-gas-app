@@ -630,10 +630,8 @@ def run():
           const m=mondayOf(localISO()); [['09:00',0],['11:00',1]].forEach(([t,c],i)=>bookings.push({id:'b'+i,date:m,time:t,mins:60,types:['gas'],name:customers[c].name,customerId:'c'+c,address:'',status:'booked'}));
           [0,1].forEach(i=>{const v=newInvoice(null); v.id='i'+i; v.number='INV-10'+i; v.customer={name:customers[i].name}; v.lines=[{d:'Service',q:'1',p:'80'}]; persistInv(v)});
           ui.view='customers'; render(); })()""")
-        pg.click('.spl-list [data-act=editCust][data-id=c1]')
-        check('laptop: customer list and details side by side', ev(pg, "!!document.querySelector('.spl-list .crow.sel') && document.querySelector('.spl-det [data-c=name]').value==='Bob Ellis'"))
-        pg.click('[data-act=saveCust]')
-        check('laptop: saved customer stays on screen', ev(pg, "document.querySelector('.spl-det [data-c=name]').value==='Bob Ellis'"))
+        pg.click('[data-act=editCust][data-id=c1]')
+        check('laptop: a customer opens on their own page, as on a phone', ev(pg, "ui.view==='custEdit' && !document.querySelector('.split') && document.querySelector('[data-c=name]').value==='Bob Ellis'"))
         pg.keyboard.press('Control+k'); pg.wait_for_timeout(200); pg.keyboard.type('carter'); pg.wait_for_timeout(100); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
         check('laptop: Ctrl+K searches and Enter opens the first result', ev(pg, "ui.cust && ui.cust.name==='Ann Carter'"))
         ev(pg, "ui.view='cal'; ui.calMode='week'; render()")
@@ -733,6 +731,8 @@ def run():
         check('the form has the same button at the top', ev(pg, "!!document.querySelector('#view > .fgback:first-child') && document.querySelector('.fgback button').textContent.includes('Close')"))
         pg.click('.fgback button')
         check('leaving the form returns to the dashboard', ev(pg, "ui.view==='dash'"))
+        pg.click('.fgclient .fghead')
+        check('a top client lists their jobs and invoices for the period', ev(pg, "(()=>{const t=document.querySelector('.fgclient .fglist').innerText; return t.includes('Gas safety record') && t.includes('Invoice ') && !t.includes(ukDate(invoices.find(i=>i.id==='d1').date)) && t.includes('Open customer card')})()"))
         pg.click('.fgclient [data-go="cust"]')
         check('a top client opens their card', ev(pg, "ui.view==='custEdit' && ui.cust.id==='c1' && document.querySelector('#view').innerText.includes('‹ Back') && document.body.innerHTML.includes('Ann Carter')"))
         check('the card has one Back button too', ev(pg, "[...document.querySelectorAll('#view [data-nav=customers]')].every(x=>x.style.display==='none')"))

@@ -1,40 +1,10 @@
 /* Extras for laptops, Chromebooks and MacBooks (screens 1000px and wider). Phones are not changed.
-   1. Customers: list and details side by side.   2. Calendar: drag jobs between days.
+   2. Calendar: drag jobs between days.   (1 was a split screen for customers, since removed.)
    3. Search: press / or Ctrl+K (Cmd+K on a Mac).  4. Invoices: tick several, then mark paid or download. */
 (function () {
   const wideQ = matchMedia('(min-width:1000px)'), mouseQ = matchMedia('(pointer:fine)');
   const wide = () => wideQ.matches;
   const locked = () => typeof CLOUD !== 'undefined' && CLOUD.locked();
-
-  /* ---- 1. customers side by side ---- */
-  const origList = renderCustomers, origEdit = renderCustEdit;
-  let listTop = 0, edited = false, shownId = null;
-  function split(v, sel) {
-    const old = v.querySelector('.spl-list'); if (old) listTop = old.scrollTop;
-    v.innerHTML = '<div class="split"><div class="spl-list"></div><div class="spl-det"></div></div>';
-    const list = v.querySelector('.spl-list'), det = v.querySelector('.spl-det');
-    origList(list);
-    if (sel) origEdit(det); else det.innerHTML = '<div class="empty">Pick a customer on the left to see their details here.</div>';
-    list.querySelectorAll('.cmain').forEach(b => b.closest('.crow').classList.toggle('sel', !!sel && b.dataset.id === sel));
-    list.scrollTop = listTop;
-    if (sel !== shownId) edited = false;
-    shownId = sel;
-  }
-  renderCustomers = function (v) {
-    if (!wide()) return origList(v);
-    const c = ui.cust && customers.find(x => x.id === ui.cust.id);
-    if (c) ui.cust = JSON.parse(JSON.stringify(c));
-    split(v, c ? c.id : null);
-  };
-  renderCustEdit = function (v) { if (!wide()) return origEdit(v); split(v, ui.cust.id); };
-  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.spl-det')) edited = true; }, true);
-  document.addEventListener('click', e => {
-    const t = e.target.closest && e.target.closest('.spl-list [data-act="editCust"], .spl-list [data-act="newCust"]');
-    if (e.target.closest && e.target.closest('[data-act="saveCust"]')) edited = false;
-    if (!t || !edited || t.dataset.id === shownId) return;
-    if (confirm('Leave this customer without saving your changes?')) edited = false;
-    else { e.stopImmediatePropagation(); e.preventDefault(); }
-  }, true);
 
   /* ---- 2. drag and drop in the calendar (mouse or trackpad) ---- */
   const origCal = renderCal;
@@ -184,8 +154,8 @@
   const origRender = render;
   render = function () {
     origRender();
-    document.body.classList.toggle('wideview', wide() && !!document.querySelector('.split, .wkboard'));
+    document.body.classList.toggle('wideview', wide() && !!document.querySelector('.wkboard'));
   };
   wideQ.addEventListener('change', () => { if (ui.view !== 'form' && !document.getElementById('gate')) render(); });
-  if (wide() && ['customers', 'custEdit', 'cal', 'invoices'].includes(ui.view)) render();
+  if (wide() && ['cal', 'invoices'].includes(ui.view)) render();
 })();

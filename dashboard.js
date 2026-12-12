@@ -43,7 +43,7 @@
     const yes = quotes.filter(q => q.qStatus === 'accepted'), no = quotes.filter(q => q.qStatus === 'declined');
     const waits = invoices.filter(i => i.paid && inside(i.paidDate) && i.date).map(i => Math.max(0, Math.round((Date.parse(i.paidDate) - Date.parse(i.date)) / 864e5)));
     const cust = new Map();
-    inv.forEach(i => { const n = String((i.customer || {}).name || '').trim() || 'No name', k = who(i) || n, c = cust.get(k) || { l: n, v: 0, id: (customers.find(x => x.id === i.customerId) || customers.find(x => String(x.name).trim().toLowerCase() === n.toLowerCase()) || {}).id }; c.v = r2(c.v + invTotals(i).total); cust.set(k, c); });
+    inv.forEach(i => { const n = String((i.customer || {}).name || '').trim() || 'No name', k = who(i) || n, c = cust.get(k) || { l: n, v: 0, k, invs: [], id: (customers.find(x => x.id === i.customerId) || customers.find(x => String(x.name).trim().toLowerCase() === n.toLowerCase()) || {}).id }; c.v = r2(c.v + invTotals(i).total); c.invs.push(i); cust.set(k, c); });
     const work = {};
     done.forEach(r => { const t = typeOf(r); work[t] = (work[t] || 0) + 1; });
     return {
@@ -53,7 +53,7 @@
       returning: custs.length ? Math.round(back2.length / custs.length * 100) : null,
       daysToPay: waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length * 10) / 10 : null,
       quotes: { all: qv(quotes), yes: qv(yes), no: qv(no), wait: qv(quotes.filter(q => !q.qStatus)) },
-      top: [...cust.values()].sort((a, b) => b.v - a.v).slice(0, 5)
+      top: [...cust.values()].sort((a, b) => b.v - a.v).slice(0, 5).map(c => ({ ...c, forms: done.filter(r => (c.id && r.customerId === c.id) || String((r.customer || {}).name || '').trim().toLowerCase() === c.l.toLowerCase()) }))
     };
   }
   /* how many of each form were finished, e.g. gas safety checks and boiler services */
@@ -115,9 +115,12 @@
   const bars = (list, note, key, items) => { const max = Math.max(...list.map(x => x.v), 1); return list.map((x, n) => line(key + '-' + n, 'fgmoney', `<span>${esc(x.l)}${note ? note(x) : ''}</span><b>${money(x.v)}</b>`, x.v > 0 ? Math.max(x.v / max * 100, 2) : 0, items && items(x))).join(''); };
   const owing = a => a.list.map(x => item('inv', x.i.id, who2(x.i), x.late ? x.late + (x.late === 1 ? ' day late' : ' days late') : x.i.due ? 'Due ' + ukDate(x.i.due) : '', money(x.b)));
   const quoted = s => s.list.slice().sort(newest).map(r => { let v = 0; try { v = QUO.totals(r, settings).total; } catch (e) { } return item('rec', r.id, who2(r), ukDate(r.inspectionDate), money(v)); });
-  /* top clients go straight to the customer's card */
-  const clients = list => { const max = Math.max(...list.map(x => x.v), 1); return list.map(x => { const inner = `<span class="row sp"><span>${esc(x.l)}</span><b>${money(x.v)}</b></span><span class="fgtrack"><i style="width:${x.v / max * 100}%"></i></span>`;
-    return `<div class="fgrow fgclient">${x.id ? `<button type="button" class="fghead go" data-fg="go" data-go="cust" data-id="${esc(x.id)}">${inner}</button>` : inner}</div>`; }).join(''); };
+  /* a top client opens to their jobs and invoices in the chosen period, with their card one tap further */
+  const clients = list => { const max = Math.max(...list.map(x => x.v), 1); return list.map(x => {
+    const jobs = [...x.forms.map(r => ({ d: r.inspectionDate, h: item('rec', r.id, formName(r), [ukDate(r.inspectionDate), String(r.jobAddress || '').split('\n')[0]].filter(Boolean).join(' · ')) })),
+      ...x.invs.map(i => ({ d: i.date, h: item('inv', i.id, 'Invoice ' + (i.number || ''), ukDate(i.date) + (i.paid ? ' · Paid' : ' · Not paid'), money(invTotals(i).total)) }))].sort((a, b) => String(b.d).localeCompare(String(a.d))).map(j => j.h);
+    if (x.id) jobs.unshift(item('cust', x.id, 'Open customer card', x.l));
+    return line('client-' + x.k, 'fgclient', `<span>${esc(x.l)}</span><b>${money(x.v)}</b>`, x.v / max * 100, jobs); }).join(''); };
 
   function chart(F) {
     const max = Math.max(...F.now, ...F.was, 1);
