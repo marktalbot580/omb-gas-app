@@ -447,3 +447,11 @@ details.more>summary:focus-visible{outline:2px solid var(--gold2);outline-offset
   #searchSheet .sheet{border-radius:24px}
   #searchSheet .grab{display:none}
 }
+
+/* v330: finishing your own wording (suggest.js) */
+.f.sgw{position:relative}
+.sgghost{position:absolute;display:flex;align-items:center;white-space:pre;overflow:hidden;pointer-events:none;box-sizing:border-box}
+.sgghost i{font-style:normal;visibility:hidden}
+.sgghost b{font-weight:inherit;color:var(--mut);opacity:.65}
+.sgchip{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-top:6px;padding:8px 14px;border-radius:12px;border:1px dashed var(--gold);background:transparent;color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.sgchip small{color:var(--mut);margin:0}

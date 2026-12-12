@@ -651,6 +651,20 @@ def run():
         check('no page errors with the laptop extras', not errs, errs)
         ctx.close()
 
+        # ---------- finishing your own wording ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, """(()=>{ const a=newInvoice(null); a.id='s1'; a.lines=[{d:'Fit new kitchen tap',q:'1',p:'60'}]; persistInv(a); const n=newInvoice(null); n.id='s2'; persistInv(n); invGo(n,'invoices'); })()""")
+        pg.click('[data-n="lines.0.d"]'); pg.keyboard.type('fit')
+        check('past wording is suggested as you type', ev(pg, "document.querySelector('.sgchip b').textContent==='Fit new kitchen tap' && !!document.querySelector('.sgghost')"))
+        pg.keyboard.press('Tab')
+        check('Tab takes the suggestion and saves it', ev(pg, "ui.inv.lines[0].d==='Fit new kitchen tap' && !document.querySelector('.sgchip')"))
+        pg.fill('[data-n="lines.0.d"]', ''); pg.keyboard.type('Fit n'); pg.click('.sgchip')
+        check('tapping the suggestion takes it', ev(pg, "ui.inv.lines[0].d==='Fit new kitchen tap'"))
+        pg.fill('[data-n="lines.0.d"]', ''); pg.keyboard.type('zzz')
+        check('no suggestion for new wording', ev(pg, "!document.querySelector('.sgchip')"))
+        check('no page errors with suggestions', not errs, errs)
+        ctx.close()
+
         # ---------- deposits and part payments ----------
         ctx, pg, errs = fresh(b)
         ev(pg, "settings.depPct='50'; saveSettings()")
