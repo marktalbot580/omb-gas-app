@@ -655,7 +655,7 @@ def run():
         ctx, pg, errs = fresh(b)
         ev(pg, """(()=>{ const a=newInvoice(null); a.id='s1'; a.lines=[{d:'Fit new kitchen tap',q:'1',p:'60'}]; persistInv(a); const n=newInvoice(null); n.id='s2'; persistInv(n); invGo(n,'invoices'); })()""")
         pg.click('[data-n="lines.0.d"]'); pg.keyboard.type('fit')
-        check('past wording is suggested as you type', ev(pg, "document.querySelector('.sgchip b').textContent==='Fit new kitchen tap' && !!document.querySelector('.sgghost')"))
+        check('past wording is suggested as you type', ev(pg, "document.querySelector('.sgchip b').textContent.startsWith('Fit new kitchen tap · £60') && !!document.querySelector('.sgghost')"))
         pg.keyboard.press('Tab')
         check('Tab takes the suggestion and saves it', ev(pg, "ui.inv.lines[0].d==='Fit new kitchen tap' && !document.querySelector('.sgchip')"))
         pg.fill('[data-n="lines.0.d"]', ''); pg.keyboard.type('Fit n'); pg.click('.sgchip')
@@ -663,6 +663,26 @@ def run():
         pg.fill('[data-n="lines.0.d"]', ''); pg.keyboard.type('zzz')
         check('no suggestion for new wording', ev(pg, "!document.querySelector('.sgchip')"))
         check('no page errors with suggestions', not errs, errs)
+        ctx.close()
+
+        # ---------- suggested price, and the business dashboard ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, """(()=>{ const y=+todayISO().slice(0,4); const mk=(id,date,p,paid)=>{const i=newInvoice(null); i.id=id; i.date=date; i.due=date; i.customer={name:'Ann Carter'}; i.lines=[{d:'Fit new kitchen tap',q:'1',p}]; i.paid=paid; i.paidDate=paid?date:''; persistInv(i);};
+          mk('f1',(y-1)+'-01-01','50',true); mk('f2',y+'-01-01','60',false); invoices.find(x=>x.id==='f2').payments=[{a:'10',date:y+'-01-01'}];
+          const n=newInvoice(null); n.id='f3'; n.date=(y-3)+'-01-01'; persistInv(n); invGo(n,'invoices'); })()""")
+        pg.click('[data-n="lines.0.d"]'); pg.keyboard.type('fit'); pg.keyboard.press('Tab')
+        check('suggestion brings the last price', ev(pg, "ui.inv.lines[0].d==='Fit new kitchen tap' && ui.inv.lines[0].p==='60'"))
+        pg.fill('[data-n="lines.0.p"]', '75'); pg.fill('[data-n="lines.0.d"]', ''); pg.click('[data-n="lines.0.d"]'); pg.keyboard.type('fit'); pg.keyboard.press('Tab')
+        check('a price you typed is not replaced', ev(pg, "ui.inv.lines[0].p==='75'"))
+        ev(pg, "invoices=invoices.filter(i=>i.id!=='f3'); invoices.forEach(i=>{ if(i.id==='f1') i.date=i.paidDate=addDays(todayISO(),-40); if(i.id==='f2'){ i.date=addDays(todayISO(),-2); i.payments=[{a:'10',date:todayISO()}]; } }); ui.view='home'; render()")
+        pg.click('[data-nav="dash"]')
+        check('dashboard compares this period with the one before', ev(pg, "(()=>{const F=figuresFor('30D'); return F.now.revenue===72 && F.was.revenue===60 && F.now.received===10 && F.was.received===60 && F.owed===62 && F.now.jobs===1 && F.now.returning===100 && F.was.returning===0 && F.was.daysToPay===0})()"))
+        check('dashboard draws tiles and the year graph', ev(pg, "document.querySelectorAll('.fgtile').length===8 && document.querySelectorAll('.fgmonth').length===12 && document.querySelector('#nav [data-nav=dash]').className==='on'"))
+        pg.click('[data-fg="span"][data-s="12M"]')
+        check('dashboard period buttons change the figures', ev(pg, "document.querySelector('.fgtile .fgbig').textContent==='£132'"))
+        pg.click('.fgmonth[data-m="0"]')
+        check('tapping a month shows its figures', ev(pg, "document.querySelector('#fgPick b').textContent==='Jan'"))
+        check('no page errors with the dashboard', not errs, errs)
         ctx.close()
 
         # ---------- deposits and part payments ----------

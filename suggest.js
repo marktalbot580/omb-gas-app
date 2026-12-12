@@ -41,6 +41,28 @@
     return top ? top.s : '';
   }
 
+  /* the price last charged for that wording (newest invoice or quote first, then the price list) */
+  function priceFor(kind, full) {
+    if (kind !== 'item' && kind !== 'labour') return '';
+    const key = full.toLowerCase(), same = s => clean(s).toLowerCase() === key, found = [];
+    invoices.forEach(i => (i.lines || []).forEach(l => { if (same(l.d) && clean(l.p)) found.push({ p: l.p, at: i.updated || 0 }); }));
+    records.filter(r => r.type === 'quote').forEach(q => {
+      (q.lines || []).forEach(l => { if (same(l.name) && clean(l.price)) found.push({ p: l.price, at: q.updated || 0 }); });
+      if (same(q.labourDesc) && clean(q.labourPrice)) found.push({ p: q.labourPrice, at: q.updated || 0 });
+    });
+    found.sort((a, b) => b.at - a.at);
+    if (found.length) return clean(found[0].p);
+    const item = (settings.qList || []).find(x => same(x.name));
+    return item ? QUO.saleText(item, settings) : '';
+  }
+  /* the price box that goes with a wording box */
+  function priceBox(el) {
+    const n = el.dataset.n, k = el.dataset.k;
+    if (n) return document.querySelector(`[data-n="${n.replace(/\.d$/, '.p')}"]`);
+    if (k === 'labourDesc') return document.querySelector('[data-k="labourPrice"]');
+    return document.querySelector(`[data-k="${k.replace(/\.name$/, '.price')}"]`);
+  }
+
   let cur = null;   // { el, start, full, ghost, chip }
   function clear() { if (!cur) return; if (cur.ghost) cur.ghost.remove(); cur.chip.remove(); cur = null; }
   /* only the line being typed, and only when the cursor is at its end */
@@ -62,7 +84,8 @@
     chip.type = 'button'; chip.className = 'sgchip';
     const small = document.createElement('small'), b = document.createElement('b');
     small.textContent = matchMedia('(pointer:fine)').matches ? 'Press Tab or click' : 'Tap to use';
-    b.textContent = full; chip.append(b, small);
+    const price = priceFor(kind, full);
+    b.textContent = full + (price ? ' · ' + money(numOf(price)) : ''); chip.append(b, small);
     el.after(chip);
     let ghost = null;
     if (el.tagName === 'INPUT' && el.scrollWidth <= el.clientWidth) {
@@ -74,17 +97,23 @@
       hid.textContent = el.value; rest.textContent = full.slice(typed.length); ghost.append(hid, rest);
       box.append(ghost);
     }
-    cur = { el, start: line.start + (line.text.length - typed.length), end: line.end, full, ghost, chip };
+    cur = { el, start: line.start + (line.text.length - typed.length), end: line.end, full, price, ghost, chip };
   }
   function take() {
     if (!cur) return;
-    const { el, start, end, full } = cur;
+    const { el, start, end, full, price } = cur;
     clear();
     el.value = el.value.slice(0, start) + full + el.value.slice(end);
     el.focus();
     try { el.setSelectionRange(start + full.length, start + full.length); } catch (e) { }
     el.dispatchEvent(new Event('input', { bubbles: true }));
     clear();   // the input event above may have offered a longer one
+    const box = price && priceBox(el);
+    if (box && (!box.value.trim() || box.value === box.dataset.auto)) {   // never replace a price you typed yourself
+      box.value = box.dataset.auto = price;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
   document.addEventListener('input', e => { if (e.target && e.target.dataset && kindOf(e.target)) show(e.target); });

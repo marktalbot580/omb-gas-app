@@ -217,7 +217,7 @@ const CLOUD = (() => {
       const pulled = await pull(), pushed = a.ok ? await push() : 0;
       if (a.ok) await pushFiles(); const files = await pullFiles();
       st.state = 'ok'; st.msg = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (pulled || files) { applyBrand(); if (ui.view === 'home' || ui.view === 'customers' || ui.view === 'invoices' || ui.view === 'settings' || ui.view === 'cal') render(); }
+      if (pulled || files) { applyBrand(); if (ui.view === 'home' || ui.view === 'customers' || ui.view === 'invoices' || ui.view === 'settings' || ui.view === 'cal' || ui.view === 'dash') render(); }
       if (manual) toast(pushed || pulled ? 'Synced' : 'Everything is up to date');
     } catch (e) {
       console.warn(e); st.state = 'error'; st.msg = (navigator.onLine === false ? 'Offline – will sync when you are back online' : 'Sync failed: ' + e.message);
