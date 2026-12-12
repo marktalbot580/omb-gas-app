@@ -5,7 +5,7 @@
   const OLD = /^(←\s*)?back( to (settings|invoices|services|tools|the customer|boiler list|the dashboard|the visit))?$/i;
   let stack = [], last = null, going = false;
 
-  const idOf = () => ({ custEdit: ui.cust && ui.cust.id, invEdit: ui.inv && ui.inv.id, invPrint: ui.inv && ui.inv.id, book: ui.book && ui.book.id }[ui.view] || '');
+  const idOf = () => ({ custEdit: ui.cust && ui.cust.id, invEdit: ui.inv && ui.inv.id, invPrint: ui.inv && ui.inv.id, book: ui.book && ui.book.id, expEdit: ui.exp && ui.exp.id }[ui.view] || '');
   function snap() {
     return { view: ui.view, id: idOf(), invTab: ui.invTab, sTab: ui.sTab, cTab: ui.cTab, calMode: ui.calMode, invFrom: ui.invFrom, book: ui.book, bookFrom: ui.bookFrom,
       rec: ui.view === 'form' && ui.rec ? ui.rec.id : '', job: ui.job, step: ui.step, formFrom: ui.formFrom, toolBack: ui.toolBack, y: 0 };
@@ -24,6 +24,7 @@
   function restore(s) {
     if (s.view === 'custEdit') { const c = customers.find(x => x.id === s.id); if (!c) return false; ui.cust = JSON.parse(JSON.stringify(c)); }
     if (s.view === 'invEdit' || s.view === 'invPrint') { const i = invoices.find(x => x.id === s.id); if (!i) return false; ui.inv = i; ui.invPdf = null; ui.invFrom = s.invFrom; }
+    if (s.view === 'expEdit') { const e = expenses.find(x => x.id === s.id); if (!e) return false; ui.exp = e; }
     if (s.view === 'form') { const r = records.find(x => x.id === s.rec); if (!r) return false; ui.rec = r; ui.job = s.job; ui.step = s.step; ui.formFrom = s.formFrom; ui.showErr = false; ui.pdfs = {}; }
     else { ui.job = null; }
     if (s.view === 'book') { if (!s.book) return false; const live = bookings.find(x => x.id === s.book.id); ui.book = live ? { ...live, types: [...(live.types || [])] } : s.book; ui.bookFrom = s.bookFrom; }

@@ -141,6 +141,7 @@ const CLOUD = (() => {
     records.forEach(r => { const d = { ...r }; delete d._dirty; out.push({ kind: 'record', id: r.id, data: d, updated: r.updated || 0 }); });
     invoices.forEach(i => out.push({ kind: 'invoice', id: i.id, data: i, updated: i.updated || 0 }));
     bookings.forEach(b => out.push({ kind: 'booking', id: b.id, data: b, updated: b.updated || 0 }));
+    expenses.forEach(e => out.push({ kind: 'expense', id: e.id, data: { ...e, isExpense: true, customer: { name: '' }, lines: [], paid: true }, updated: e.updated || 0 }));
     if (settings.updated) out.push({ kind: 'settings', id: 'main', data: settingsDoc(), updated: settings.updated });
     return out;
   }
@@ -155,8 +156,9 @@ const CLOUD = (() => {
       if (d.kind === 'record') records = records.filter(x => x.id !== d.id);
       if (d.kind === 'invoice') invoices = invoices.filter(x => x.id !== d.id);
       if (d.kind === 'booking') bookings = bookings.filter(x => x.id !== d.id);
+      if (d.kind === 'expense') expenses = expenses.filter(x => x.id !== d.id);
     } else {
-      const arr = d.kind === 'customer' ? customers : d.kind === 'record' ? records : d.kind === 'booking' ? bookings : invoices, l = find(arr);
+      const arr = d.kind === 'customer' ? customers : d.kind === 'record' ? records : d.kind === 'booking' ? bookings : d.kind === 'expense' ? expenses : invoices, l = find(arr);
       if (l && synced[k] !== (l.updated || 0) && (l.updated || 0) > (d.updated || 0)) return;   // this phone has a newer unsynced edit: it wins and gets pushed
       putIn(arr, d.id, d.kind === 'record' ? { ...d.data, _dirty: false } : d.kind === 'customer' ? { ...d.data, _dirty: false } : d.data);
     }
@@ -171,23 +173,34 @@ const CLOUD = (() => {
       rows.forEach(applyRemote); n += rows.length; since = rows[rows.length - 1].server_at; ls.set(KP, since);
       if (rows.length < 500) break;
     }
-    if (n) { saveCustomers(); saveRecords(); saveInvoices(); saveBookings(); }
+    if (n) { saveCustomers(); saveRecords(); saveInvoices(); saveBookings(); saveExpenses(); }
     return n;
   }
   async function push() {
     const uid = session.user.id, rows = [];
     localDocs().forEach(d => { if (synced[key(d.kind, d.id)] !== d.updated) rows.push({ user_id: uid, kind: d.kind, id: d.id, data: d.data, updated: d.updated, deleted: false }); });
     tombs.forEach(t => rows.push({ user_id: uid, kind: t.kind, id: t.id, data: {}, updated: t.updated, deleted: true }));
-    for (let i = 0; i < rows.length; i += 100) {
-      await req('/rest/v1/docs?on_conflict=user_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: rows.slice(i, i + 100) });
-    }
-    rows.forEach(r => { if (r.deleted) delete synced[key(r.kind, r.id)]; else synced[key(r.kind, r.id)] = r.updated; });
-    tombs.length = 0; saveMeta();
-    return rows.length;
+    const send = async list => {
+      for (let i = 0; i < list.length; i += 100) {
+        await req('/rest/v1/docs?on_conflict=user_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: list.slice(i, i + 100) });
+      }
+    };
+    const done = list => list.forEach(r => { if (r.deleted) delete synced[key(r.kind, r.id)]; else synced[key(r.kind, r.id)] = r.updated; });
+    const main = rows.filter(r => r.kind !== 'expense'), receipts = rows.filter(r => r.kind === 'expense');
+    await send(main); done(main);
+    /* receipts go separately, so that if the database will not take them yet everything else still syncs */
+    st.held = false;
+    try { await send(receipts); done(receipts); }
+    catch (e) { if (!e.status) throw e; console.warn(e); st.held = true; }
+    const held = st.held ? tombs.filter(t => t.kind === 'expense') : [];
+    tombs.length = 0; tombs.push(...held); saveMeta();
+    return rows.length - (st.held ? receipts.length : 0);
   }
   const filePath = id => `/storage/v1/object/files/${session.user.id}/${id}.json`;
+  /* every photo and signature that records and receipts hold */
+  const fileIds = () => [...records.flatMap(r => PH.allIds(r)), ...expenses.flatMap(e => e.photos || [])];
   async function pushFiles() {
-    for (const r of records) for (const id of PH.allIds(r)) {
+    for (const id of fileIds()) {
       if (up.has(id)) continue;
       const p = await PH.get(id); if (!p) continue;
       await req(filePath(id), { method: 'POST', headers: { 'x-upsert': 'true' }, body: JSON.stringify({ data: p.data, w: p.w, h: p.h }) });
@@ -196,7 +209,7 @@ const CLOUD = (() => {
   }
   async function pullFiles() {
     let got = 0;
-    for (const r of records) for (const id of PH.allIds(r)) {
+    for (const id of fileIds()) {
       if (await PH.get(id)) { up.add(id); continue; }
       try {
         const s = await fresh(), res = await fetch(cfg.url + filePath(id).replace('/object/', '/object/authenticated/'), { headers: { apikey: cfg.key, Authorization: 'Bearer ' + s.access_token } });
@@ -216,7 +229,7 @@ const CLOUD = (() => {
       gate();
       const pulled = await pull(), pushed = a.ok ? await push() : 0;
       if (a.ok) await pushFiles(); const files = await pullFiles();
-      st.state = 'ok'; st.msg = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      st.state = 'ok'; st.msg = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (st.held ? '. Receipts are saved on this device only for now' : '');
       if (pulled || files) { applyBrand(); if (ui.view === 'home' || ui.view === 'customers' || ui.view === 'invoices' || ui.view === 'settings' || ui.view === 'cal' || ui.view === 'dash') render(); }
       if (manual) toast(pushed || pulled ? 'Synced' : 'Everything is up to date');
     } catch (e) {

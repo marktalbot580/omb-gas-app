@@ -86,10 +86,10 @@ const PH = (() => {
   const sigIds = rec => SIGS.filter(k => isRef(rec[k])).map(k => rec[k].slice(4));
   const allIds = rec => [...recIds(rec), ...sigIds(rec)];
   /* one-off: move signatures saved the old way (inside the record) into the store; then tidy up anything no record uses */
-  async function tidy(records) {
+  async function tidy(records, also) {
     let moved = 0;
     records.forEach(r => SIGS.forEach(k => { if (typeof r[k] === 'string' && r[k].startsWith('data:')) { r[k] = sigStore(r[k]); moved++; } }));
-    const used = new Set(); records.forEach(r => allIds(r).forEach(id => used.add(id)));
+    const used = new Set(also || []); records.forEach(r => allIds(r).forEach(id => used.add(id)));
     for (const id of await keys()) if (!used.has(id)) await del(id);
     return moved;
   }

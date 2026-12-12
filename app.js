@@ -124,6 +124,8 @@ let customers = LS.get('omb_customers', []);
 let records = LS.get('omb_records', []);
 let invoices = LS.get('omb_invoices', []);
 let bookings = LS.get('omb_bookings', []);
+let expenses = LS.get('omb_expenses', []);   // receipts (see money.js)
+const saveExpenses = () => LS.set('omb_expenses', expenses);
 const saveBookings = () => LS.set('omb_bookings', bookings);
 records.forEach(r => (r.appliances || []).forEach(a => { if (a.test === 'Burner Pressure') a.test = 'Operating Pressure'; }));
 /* 200109 or 20 01 09 -> 20-01-09 */
@@ -371,7 +373,7 @@ function exitForm() {
   commitCustomer(m[0]); m.forEach(persistRec);
   if (formBackOk()) { formBackGo(); syncAll(); return; }
   ui.formFrom = null;
-  const toQ = m.every(x => typeOf(x) === 'quote');   // quotes live under Sales > Quotes, so go back there
+  const toQ = m.every(x => typeOf(x) === 'quote');   // quotes live under Money > Quotes, so go back there
   ui.job = null; if (toQ) ui.invTab = 'quotes'; ui.view = toQ ? 'invoices' : 'home'; render(); syncAll();
 }
 function goBack() {
@@ -672,7 +674,7 @@ function render() {
   if (ui.view !== 'home' && typeof instPopClose === 'function') instPopClose();   // the install pop-up must never cover the Next / Back buttons
   if (ui.view === 'form') { renderForm(v, nav); }
   else {
-    ({ home: renderHome, pick: renderPick, customers: renderCustomers, custEdit: renderCustEdit, settings: renderSettings, invoices: renderInvoices, invEdit: renderInvEdit, invPrint: renderInvPrint, admin: renderAdmin, prices: renderPrices, help: renderHelp, news: renderNews, feedback: renderFeedback, due: renderDue, tools: renderTools, cal: renderCal, book: renderBook, import: renderImport, summary: renderSummary, dash: v => window.renderDash && window.renderDash(v) }[ui.view])(v);
+    ({ home: renderHome, pick: renderPick, customers: renderCustomers, custEdit: renderCustEdit, settings: renderSettings, invoices: renderInvoices, invEdit: renderInvEdit, invPrint: renderInvPrint, expEdit: v => window.renderExpEdit(v), admin: renderAdmin, prices: renderPrices, help: renderHelp, news: renderNews, feedback: renderFeedback, due: renderDue, tools: renderTools, cal: renderCal, book: renderBook, import: renderImport, summary: renderSummary, dash: v => window.renderDash && window.renderDash(v) }[ui.view])(v);
     renderTabs(nav);
   }
   paintSync();
@@ -680,7 +682,7 @@ function render() {
   PH.hydrate();
   if (ui.view === 'settings') checkVersion();
 }
-PH.tidy(records).then(n => { if (n) saveRecords(); }).catch(() => { });
+PH.tidy(records, expenses.flatMap(e => e.photos || [])).then(n => { if (n) saveRecords(); }).catch(() => { });
 const ICON = {
   dash: '<svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-8M12 20V5M17 20v-5"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -693,10 +695,10 @@ const ICON = {
 function renderTabs(nav) {
   nav.className = 'tabs';
   const t = (id, label, ic, on) => `<button data-nav="${id}" class="${on ? 'on' : ''}">${ic}${label}</button>`;
-  nav.innerHTML = t('home', 'Today', ICON.rec, ui.view === 'home' || ui.view === 'pick' || (!calOn() && ui.view === 'due')) + (calOn() ? `<button data-act="calOpen" class="${ui.view === 'cal' || ui.view === 'book' || ui.view === 'due' ? 'on' : ''}">${ICON.cal}Calendar</button>` : '') + t('customers', 'Customers', ICON.cust, ui.view === 'customers' || ui.view === 'custEdit' || ui.view === 'import') + t('invoices', 'Sales', ICON.inv, ui.view === 'invoices' || ui.view === 'invEdit' || ui.view === 'invPrint' || ui.view === 'summary') + (['gas', 'pipe', 'iv', 'heat', ...(typeof OT_IDS !== 'undefined' ? OT_IDS : [])].some(toolOn) ? `<button data-act="toolsOpen" class="${ui.view === 'tools' ? 'on' : ''}">${ICON.tools}Tools</button>` : '') + t('dash', 'Dashboard', ICON.dash, ui.view === 'dash');
+  nav.innerHTML = t('home', 'Today', ICON.rec, ui.view === 'home' || ui.view === 'pick' || (!calOn() && ui.view === 'due')) + (calOn() ? `<button data-act="calOpen" class="${ui.view === 'cal' || ui.view === 'book' || ui.view === 'due' ? 'on' : ''}">${ICON.cal}Calendar</button>` : '') + t('customers', 'Customers', ICON.cust, ui.view === 'customers' || ui.view === 'custEdit' || ui.view === 'import') + t('invoices', 'Money', ICON.inv, ui.view === 'expEdit' || ui.view === 'invoices' || ui.view === 'invEdit' || ui.view === 'invPrint' || ui.view === 'summary') + (['gas', 'pipe', 'iv', 'heat', ...(typeof OT_IDS !== 'undefined' ? OT_IDS : [])].some(toolOn) ? `<button data-act="toolsOpen" class="${ui.view === 'tools' ? 'on' : ''}">${ICON.tools}Tools</button>` : '') + t('dash', 'Dashboard', ICON.dash, ui.view === 'dash');
   { const sb = $('#setBtn'); if (sb) sb.classList.toggle('on', ['settings', 'prices', 'admin', 'help', 'news', 'feedback'].includes(ui.view)); }
   { const v = ui.view, in_ = a => a.includes(v);
-    $('#barSub').textContent = in_(['invoices', 'invEdit', 'invPrint', 'summary']) ? (v === 'invoices' && ui.invTab === 'quotes' ? 'Quotes' : 'Invoices') : in_(['customers', 'custEdit', 'import']) ? 'Customers' : in_(['cal', 'book', 'due']) ? 'Calendar' : v === 'tools' ? 'Tools' : v === 'dash' ? 'Dashboard'
+    $('#barSub').textContent = v === 'expEdit' ? 'Receipt' : v === 'invoices' && ui.invTab === 'exp' ? 'Expenses' : v === 'invoices' && ui.invTab === 'led' ? 'Ledger' : in_(['invoices', 'invEdit', 'invPrint', 'summary']) ? (v === 'invoices' && ui.invTab === 'quotes' ? 'Quotes' : 'Invoices') : in_(['customers', 'custEdit', 'import']) ? 'Customers' : in_(['cal', 'book', 'due']) ? 'Calendar' : v === 'tools' ? 'Tools' : v === 'dash' ? 'Dashboard'
       : in_(['settings', 'prices', 'admin', 'news', 'feedback']) ? 'Settings' : v === 'help' ? 'Help' : 'Today'; }
 }
 
@@ -924,7 +926,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v338';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v339';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -2699,10 +2701,10 @@ function inf(path, label, o = {}) {
   return `<label class="f"><span>${label}</span>${el}${o.hint ? `<small>${o.hint}</small>` : ''}</label>`;
 }
 
-/* Invoices and Quotes share one tab: this is the switch at the top of both */
+/* Invoices, Quotes, Expenses and Ledger share the Money tab: this is the switch at the top of all four */
 function invTabs() {
-  const nq = records.filter(r => typeOf(r) === 'quote').length;
-  return `<div class="seg" style="margin-bottom:12px"><button type="button" class="${ui.invTab === 'quotes' ? '' : 'on'}" data-act="invTab" data-t="inv">Invoices</button><button type="button" class="${ui.invTab === 'quotes' ? 'on' : ''}" data-act="invTab" data-t="quotes">Quotes${nq ? ' (' + nq + ')' : ''}</button></div>`;
+  const on = ['quotes', 'exp', 'led'].includes(ui.invTab) ? ui.invTab : 'inv';
+  return `<div class="seg mtabs">${[['inv', 'Invoices'], ['quotes', 'Quotes'], ['exp', 'Expenses'], ['led', 'Ledger']].map(([k, l]) => `<button type="button" class="${on === k ? 'on' : ''}" data-act="invTab" data-t="${k}">${l}</button>`).join('')}</div>`;
 }
 function renderQuotes(v) {
   const f = ui.qFilter || 'all';
@@ -2716,7 +2718,7 @@ function renderQuotes(v) {
   const shown = all.filter(pass[f] || pass.all);
   const chip = (k, l) => `<button class="chip ${f === k ? 'on' : ''}" data-act="qFilter" data-f="${k}">${l}</button>`;
   v.innerHTML = `
-    <h1>Quotes</h1>
+    <h1>Money</h1>
     ${invTabs()}
     <div class="card"><div class="row sp"><div><div class="small muted">Waiting for an answer</div><div style="font-size:24px;font-weight:700;color:var(--gold2)">${money(pend)}</div></div>
       <div style="text-align:right"><div class="small muted">${waiting.length} awaiting reply</div>${chase.length ? `<div class="small" style="color:var(--bad);font-weight:700">${chase.length} to chase up</div>` : ''}${unsent.length ? `<div class="small" style="color:var(--gold2);font-weight:700">${unsent.length} not sent yet</div>` : ''}${toSched.length ? `<div class="small" style="color:var(--gold2);font-weight:700">${toSched.length} to schedule</div>` : ''}</div></div></div>
@@ -2733,6 +2735,8 @@ function renderQuotes(v) {
 }
 function renderInvoices(v) {
   if (ui.invTab === 'quotes') return renderQuotes(v);
+  if (ui.invTab === 'exp') return window.renderExpenses(v);
+  if (ui.invTab === 'led') return window.renderLedger(v);
   const f = ui.invFilter, list = [...invoices].sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number));
   const open = invoices.filter(i => !i.paid), late = open.filter(i => invStatus(i) === 'overdue');
   const owed = open.reduce((a, i) => a + invTotals(i).balance, 0);
@@ -2740,7 +2744,7 @@ function renderInvoices(v) {
   if (f === 'overdue') shown.sort((x, y) => (x.due || '').localeCompare(y.due || ''));
   const chip = (k, l) => `<button class="chip ${f === k ? 'on' : ''}" data-act="invFilter" data-f="${k}">${l}</button>`;
   v.innerHTML = `
-    <h1>Invoices</h1>
+    <h1>Money</h1>
     ${invTabs()}
     <div class="card"><div class="row sp"><div><div class="small muted">Outstanding</div><div style="font-size:24px;font-weight:700;color:var(--gold2)">${money(owed)}</div></div>
       <div style="text-align:right"><div class="small muted">${open.length} unpaid</div>${late.length ? `<div class="small" style="color:var(--bad);font-weight:700">${late.length} overdue</div>` : ''}</div></div></div>
@@ -3818,7 +3822,8 @@ async function exportBackup() {
   const strip = o => { const c = { ...o }; delete c._dirty; return c; };
   const photos = {};
   for (const r of records) for (const id of PH.allIds(r)) { if (!photos[id]) { const p = await PH.get(id); if (p) photos[id] = p; } }
-  const data = { app: 'omb-gas', version: 1, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, photos };
+  for (const e of expenses) for (const id of e.photos || []) { const p = await PH.get(id); if (p) photos[id] = p; }
+  const data = { app: 'omb-gas', version: 1, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, expenses, photos };
   let out = JSON.stringify(data);
   if (pw) { try { out = await lockBackup(out, pw); } catch (e) { toast('Could not lock the backup on this device'); return; } }
   if (await saveFile(out, `OMB backup ${todayISO()}${pw ? ' (password)' : ''}.json`, 'application/json')) { bkSet({ last: todayISO(), snooze: '' }); if (ui.view === 'home' || ui.view === 'settings') render(); }
@@ -3839,6 +3844,8 @@ async function restoreBackup(file) {
     saveInvoices();
     (d.bookings || []).forEach(x => { const l = bookings.find(z => z.id === x.id); if (!l) bookings.push(x); else if ((x.updated || 0) > (l.updated || 0)) Object.assign(l, x); });
     saveBookings();
+    (d.expenses || []).forEach(x => { const l = expenses.find(z => z.id === x.id); if (!l) expenses.push(x); else if ((x.updated || 0) > (l.updated || 0)) Object.assign(l, x); });
+    saveExpenses();
     (d.customers || []).forEach(c => { const l = customers.find(x => x.id === c.id); if (!l) { customers.push(c); addC++; } else if ((c.updated || 0) > (l.updated || 0)) Object.assign(l, c); });
     (d.records || []).forEach(r => { const l = records.find(x => x.id === r.id); if (!l) { records.push(r); addR++; } else if ((r.updated || 0) > (l.updated || 0)) Object.assign(l, r); });
     Object.entries(d.settings || {}).forEach(([k, v]) => { if (k !== 'syncToken' && v && !settings[k]) settings[k] = v; });

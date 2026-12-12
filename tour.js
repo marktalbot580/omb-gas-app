@@ -5,7 +5,7 @@
     ['Start a job', 'On Today, tap New to start a gas safety check, boiler service, Legionella record, quote and more. Tick several at one property and each one gets its own PDF.'],
     ['Your day', 'Calendar is where you book jobs in. Tick Auto schedule and the app puts that day in order by drive time. Today shows your next job with Call, Navigate and Start the forms.'],
     ['Customers', 'Customers are saved for you as you complete forms, so you never type them twice. One customer can have many property addresses, which suits a letting agent.'],
-    ['Quotes and invoices', 'Sales holds your quotes and invoices. Set your prices once at the top of Settings, then Money, and they are used on both.'],
+    ['Money', 'Money holds your invoices, quotes, receipts and ledger. Set your prices once at the top of Settings, then Money, and they are used on both.'],
     ['Search and settings', 'The magnifying glass at the top finds any customer, address, certificate or invoice. Start in Settings, then Business: add your business name, Gas Safe number and signature before your first job.']
   ];
   let i = 0, box = null;

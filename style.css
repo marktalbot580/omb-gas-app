@@ -512,3 +512,25 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 .wkjob.short{flex-direction:row;align-items:center;gap:4px;padding-top:0;padding-bottom:0;white-space:nowrap}.wkjob.short small{display:none}
 .wkday.dropon,.calg button.dropon{outline:2px dashed var(--gold);outline-offset:-2px}
 }
+
+/* Money tab */
+.seg.mtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.seg.mtabs button{min-width:0;padding:10px 2px;font-size:14px}
+.seg.mcats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mnbig{min-height:58px}
+.btn.block.mnbig{margin-bottom:12px}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mnav .btn{min-width:64px;font-size:22px;padding:6px 16px}
+.mnsum{margin:0 2px 10px}
+.mtiles{display:flex;gap:8px;margin-bottom:12px}
+.mtiles div{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:9px 10px}
+.mtiles span{display:block;color:var(--mut);font-size:12px}
+.mtiles b{display:block;color:var(--gold2);font-size:16px;overflow-wrap:anywhere}
+.mtiles b.in,.t.in{color:var(--ok)}
+.mtiles b.out,.t.out{color:var(--bad)}
+.mnshot{margin-bottom:14px}.mnshot .btn{text-align:center}
+.ph-i img[data-mn=zoom]{cursor:pointer}
+.bkm.mnzoom{display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.92)}
+.bkm.mnzoom img{max-width:100%;max-height:100%}
+#mnSend .row .f{min-width:0}
+#mnSend input[type=date]{min-width:0;padding:12px 8px}

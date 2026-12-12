@@ -129,7 +129,7 @@
   const paintBar = () => { const el = document.getElementById('bulkBar'); if (el) el.innerHTML = barHtml(ticked.size); };
   renderInvoices = function (v) {
     origInv(v);
-    if (!wide() || ui.invTab === 'quotes') return;
+    if (!wide() || ['quotes', 'exp', 'led'].includes(ui.invTab)) return;
     const items = [...v.querySelectorAll('.item[data-act="openInv"]')], shown = new Set(items.map(b => b.dataset.id));
     ticked.forEach(id => { if (!shown.has(id)) ticked.delete(id); });   // never act on an invoice you cannot see
     if (!items.length) return;

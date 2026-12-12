@@ -72,6 +72,14 @@ const ZB = (() => {
       }
       progress(++n, total);
     }
+    for (const e of expenses) {                                  // receipt photos, in one folder
+      const ids = e.photos || [];
+      for (let k = 0; k < ids.length; k++) {
+        const p = await PH.get(ids[k]); if (!p) continue;
+        const path = uniq(`Receipts/${safe(`${e.date || ''} ${e.supplier || e.cat || 'Receipt'} ${e.total || ''}`)}${ids.length > 1 ? ' - ' + (k + 1) : ''}.${extOf(p.data)}`);
+        files[path] = [dataToBytes(p.data), { level: 0 }]; photoIndex[ids[k]] = { path, w: p.w, h: p.h };
+      }
+    }
     if (mode === 'all') for (const inv of invoices) {
       try {
         const cf = 'Customers/' + folderFor(inv.customerId, inv.customer && inv.customer.name);
@@ -79,7 +87,7 @@ const ZB = (() => {
       } catch (e) { console.warn('invoice pdf skipped', e); }
       progress(++n, total);
     }
-    const data = { app: 'omb-gas', version: 2, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, photoIndex };
+    const data = { app: 'omb-gas', version: 2, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, expenses, photoIndex };
     files[DATA] = enc(JSON.stringify(data));
     files['READ ME.txt'] = enc('OMB Gas Service backup, ' + todayISO() + '\r\n\r\nCustomers\\<name>\\ has each customer\'s certificates, invoices and photos.\r\n"' + DATA + '" and the "_app data" folder are what the app uses to restore. Leave them where they are.\r\nTo restore: OMB Gas Service > Settings > Restore from a backup, and choose this file.\r\nThis file holds customer details. Keep it somewhere private. Bank details are not included.\r\n');
     return F.zipSync(files);

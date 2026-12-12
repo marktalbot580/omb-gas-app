@@ -123,8 +123,14 @@ const HELP = [
 <p><b>Remind customers:</b> tomorrow’s appointments show under <b>Tomorrow: remind customers</b> with <b>Text</b> and <b>Email</b> buttons. Your messaging app opens with the message ready and you tap send. Tap <b>Text next customer</b> to open each customer’s message in turn: send it, come back, and tap again. Change the wording or switch it off in Settings → Calendar.</p>
 <p><b>Annual checks:</b> the <b>Due</b> button next to Today, Week and Month lists them. On each due check, <b>Book it in</b> opens a booking for that customer, address and job. Saving it marks the check as booked in.</p>` },
 
+  { t: 'Receipts, ledger and your accountant', k: 'money expense receipt photo spend cost ledger accountant send export spreadsheet tax year vat materials fuel tools',
+    h: `<p>Tap <b>Money</b> on the bottom bar.</p>
+<p><b>Add a receipt:</b> tap <b>Expenses</b>, then <b>+ Add receipt</b>. Take a photo, type the total, tap what it was, then <b>Save receipt</b>. It works with no signal. You can add the shop, how you paid and which job it was for.</p>
+<p><b>Ledger:</b> money in and money out, by month or by tax year, with a running total. Money in comes from payments recorded on your invoices, so mark invoices paid to keep it right. It is not your bank balance.</p>
+<p><b>Send to accountant:</b> pick the dates, tap <b>Make the files</b>, then <b>Send them</b>. You get a spreadsheet of money in and out, and your receipt photos in one PDF with matching numbers. On a laptop, the files download and you attach them to the email.</p>` },
+
   { t: 'Invoices', k: 'invoice create new bill price line item vat discount sent paid due no invoice needed overdue reminder',
-    h: `<p>Tap <b>Sales</b> on the bottom bar. It has two tabs at the top: <b>Invoices</b> and <b>Quotes</b>. The Quotes tab lists every quote you have made, shows how much is waiting for an answer, and lets you start a new one.</p>
+    h: `<p>Tap <b>Money</b> on the bottom bar, then <b>Invoices</b> or <b>Quotes</b> at the top. The Quotes tab lists every quote you have made, shows how much is waiting for an answer, and lets you start a new one.</p>
 <p>When a record is complete it shows <b>Requires invoice</b> until you deal with it.</p>
 <ol><li>On the last screen of a finished visit tap <b>Create invoice</b>, or start one from the <b>Invoices</b> tab.</li>
 <li>Start typing the client name and tap a saved customer to fill in their details. Tap one of their saved properties for the address, or type a new one. Prices from Settings are filled in for you.</li>

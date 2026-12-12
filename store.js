@@ -5,7 +5,7 @@
    After loading, this file starts the rest of the app (cal.js, data-tools.js, app.js) in order. */
 'use strict';
 const OMBSTORE = (() => {
-  const KEYS = ['omb_customers', 'omb_records', 'omb_invoices', 'omb_bookings'], NAME = 'omb_data', cache = {};
+  const KEYS = ['omb_customers', 'omb_records', 'omb_invoices', 'omb_bookings', 'omb_expenses'], NAME = 'omb_data', cache = {};
   let db = null, timer = 0, dead = false;
   const dirty = new Set();
   const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -62,5 +62,5 @@ const OMBSTORE = (() => {
   return api;
 })();
 OMBSTORE.ready.then(() => {
-  ['cal.js', 'search.js', 'boilertol.js', 'tour.js', 'data-tools.js', 'zip-backup.js', 'today.js', 'register.js', 'history.js', 'followup.js', 'commonfaults.js', 'app.js', 'desktop.js', 'suggest.js', 'dashboard.js', 'timing.js', 'nav.js'].forEach(src => { const s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); });
+  ['cal.js', 'search.js', 'boilertol.js', 'tour.js', 'data-tools.js', 'zip-backup.js', 'today.js', 'register.js', 'history.js', 'followup.js', 'commonfaults.js', 'app.js', 'desktop.js', 'suggest.js', 'dashboard.js', 'money.js', 'timing.js', 'nav.js'].forEach(src => { const s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); });
 });
