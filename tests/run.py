@@ -635,8 +635,15 @@ def run():
         pg.keyboard.press('Control+k'); pg.wait_for_timeout(200); pg.keyboard.type('carter'); pg.wait_for_timeout(100); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
         check('laptop: Ctrl+K searches and Enter opens the first result', ev(pg, "ui.cust && ui.cust.name==='Ann Carter'"))
         ev(pg, "ui.view='cal'; ui.calMode='week'; render()")
-        pg.drag_and_drop('.wkcol .drag[data-id=b0]', '.wkcol:nth-child(5)')
-        check('laptop: drag a job to another day keeps its time', ev(pg, "bookings.find(x=>x.id==='b0').date===addDays(mondayOf(localISO()),4) && bookings.find(x=>x.id==='b0').time==='09:00'"))
+        pg.set_viewport_size({'width': 1366, 'height': 1300})   # the whole day on screen, so the drag does not have to scroll
+        day4 = ev(pg, "addDays(mondayOf(localISO()),4)")
+        # the hour lines start at 07:00 and are 56px apart, so 14:30 is 7.5 hours down
+        pg.locator('.wkjob[data-id=b0]').drag_to(pg.locator(f'.wkday[data-drop="{day4}"]'), source_position={'x': 20, 'y': 5}, target_position={'x': 40, 'y': 7.5*56+5})
+        check('laptop: drag a job to another day and time', ev(pg, f"bookings.find(x=>x.id==='b0').date==='{day4}' && bookings.find(x=>x.id==='b0').time==='14:30'"), ev(pg, "JSON.stringify(bookings.map(b=>[b.date,b.time]))"))
+        pg.locator('.wkjob[data-id=b0]').drag_to(pg.locator(f'.wkday[data-drop="{day4}"]'), source_position={'x': 20, 'y': 5}, target_position={'x': 40, 'y': 2*56+5})
+        check('laptop: drag a job up or down the same day', ev(pg, "bookings.find(x=>x.id==='b0').time==='09:00'"))
+        pg.click('.wkjob[data-id=b0]')
+        check('laptop: clicking a job in the week opens it', ev(pg, "ui.view==='book' && ui.book.id==='b0'"))
         ev(pg, "ui.view='invoices'; ui.invTab=''; ui.invFilter='all'; render()")
         pg.click('[data-bulk=all]')
         with pg.expect_download() as dl:
