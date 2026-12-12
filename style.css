@@ -491,3 +491,12 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 
 /* v332: time on site (timing.js) */
 .tmcard .tmrow{display:flex;gap:10px;margin-top:8px}.tmcard .tmrow>*{flex:1;min-width:0;margin:0}.tmcard .tmrow input{min-width:0;width:100%}
+
+/* v333: dashboard lines that open */
+.fgrow .row.sp{display:flex}.fgrow .fgtrack{display:block}
+.fghead{display:block;width:100%;background:none;border:0;padding:4px 18px 4px 0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative;min-height:44px}
+.fghead::after{content:'›';position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:20px;color:var(--mut)}
+.fghead.on::after{transform:translateY(-50%) rotate(90deg)}
+.fglist{margin:6px 0 2px;border-left:2px solid var(--line);padding-left:10px}
+.fgitem{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;min-height:52px;padding:6px 0;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.fgitem:last-child{border-bottom:0}.fgitem>span:first-child{min-width:0}.fgitem small{display:block;color:var(--mut)}.fgitem>span:last-child{white-space:nowrap}

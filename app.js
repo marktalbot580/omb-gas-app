@@ -359,7 +359,7 @@ function goTo(rec, step) {
   render();
 }
 /* where a form was opened from, so Back / Done go back there (the appointment, the calendar, a customer ...) */
-const FORM_BACK = { book: 'the appointment', cal: 'the calendar', custEdit: 'the customer', due: 'the annual checks' };
+const FORM_BACK = { book: 'the appointment', cal: 'the calendar', custEdit: 'the customer', due: 'the annual checks', dash: 'the dashboard' };
 function formBackOk() { const f = ui.formFrom; return !!(f && FORM_BACK[f.view] && (f.view !== 'custEdit' || ui.cust) && (f.view !== 'book' || f.book)); }
 function formBackGo() {
   const f = ui.formFrom; ui.formFrom = null; if (f.view === 'book') { const live = bookings.find(x => x.id === f.book.id); ui.book = live ? { ...live, types: [...(live.types || [])] } : f.book; }
@@ -920,11 +920,12 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
     ${custReports(c)}
     ${custJobs(c)}
     </div>`}
-    <div style="height:10px"></div><button class="btn ghost block" data-nav="customers">Back</button>`;
+    <div style="height:10px"></div><button class="btn ghost block" data-nav="${ui.custFrom === 'dash' ? 'dash' : 'customers'}">Back</button>`;
+  if (ui.custFrom === 'dash') v.insertAdjacentHTML('afterbegin', '<button class="btn ghost block" data-nav="dash" style="margin:0 0 12px">Back to the dashboard</button>');
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v332';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v333';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -2774,7 +2775,7 @@ function renderInvEdit(v) {
     <button type="button" class="item tog ${i.paid ? 'on' : ''}" data-act="invPaid"><span class="box"></span><span><span class="t">Paid</span><span class="s" style="display:block">${i.paid ? 'Paid on ' + ukDate(i.paidDate) + ' – a PAID stamp is shown on the invoice' : 'Tick once paid – a PAID stamp is then shown on the invoice'}</span></span></button>
     ${methodSeg(i)}
     ${i.paid ? `<button type="button" class="btn gold block" data-act="invReceipt" style="margin:0 0 12px">Send receipt (paid with thanks)</button>` : ''}
-    <button class="btn ghost block" data-act="invBack" style="margin:0 0 12px">${ui.invFrom === 'visit' ? 'Back to the visit' : 'Back to invoices'}</button>
+    <button class="btn ghost block" data-act="invBack" style="margin:0 0 12px">${ui.invFrom === 'visit' ? 'Back to the visit' : ui.invFrom === 'dash' ? 'Back to the dashboard' : 'Back to invoices'}</button>
     ${numOf(i.vatRate) > 0 && !String(i.vatNumber || '').trim() ? `<div class="notice">No VAT number on this invoice. Add it in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a> or type it in the VAT box below.</div>` : ''}
     ${blankPrice ? `<div class="notice">A line has no price. Type it below, or set standard prices in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a>.</div>` : ''}
     <h2>Customer</h2>
@@ -2818,7 +2819,7 @@ function renderInvEdit(v) {
     <div style="height:14px"></div>
     <div id="invPdfBox">${invPdfHtml()}</div>
     <div style="height:14px"></div>
-    <button class="btn ghost block" data-act="invBack">${ui.invFrom === 'visit' ? 'Back to the visit' : 'Back to invoices'}</button>
+    <button class="btn ghost block" data-act="invBack">${ui.invFrom === 'visit' ? 'Back to the visit' : ui.invFrom === 'dash' ? 'Back to the dashboard' : 'Back to invoices'}</button>
     <div style="height:10px"></div>
     ${(i.recIds || []).length ? `<button class="btn block" data-act="invNone">Invoice not required</button>
     <p class="small muted" style="margin:6px 0 14px">Deletes this invoice and marks the job as complete with no invoice. You can add one again later.</p>` : ''}
@@ -3375,7 +3376,7 @@ document.addEventListener('click', async e => {
     case 'invBack': {
       persistInv(ui.inv);
       if (ui.invFrom === 'visit' && !(ui.invPdf && ui.invPdf.id === ui.inv.id)) { try { ui.invPdf = { id: ui.inv.id, blob: await buildInvPdf(ui.inv, settings), name: invFileName(ui.inv) }; } catch (err) { console.error(err); toast('Could not create the invoice PDF: ' + err.message); } }
-      ui.view = ui.invFrom === 'visit' ? 'form' : 'invoices'; render(); break;
+      ui.view = ui.invFrom === 'visit' ? 'form' : ui.invFrom === 'dash' ? 'dash' : 'invoices'; render(); break;
     }
     case 'invPickCust': {
       const c = customers.find(x => x.id === b.dataset.id), i = ui.inv;
@@ -3400,7 +3401,7 @@ document.addEventListener('click', async e => {
     case 'invNone': {
       const i = ui.inv, m = (i.recIds || []).map(id => records.find(r => r.id === id)).filter(Boolean);
       if (!confirm(`Invoice not required? This deletes invoice ${i.number} and marks the job as complete with no invoice.`)) break;
-      setNoInvoice(m, true); ui.view = ui.invFrom === 'visit' ? 'form' : 'invoices'; ui.inv = null; render(); toast('Invoice deleted – job marked as no invoice needed'); break;
+      setNoInvoice(m, true); ui.view = ui.invFrom === 'visit' ? 'form' : ui.invFrom === 'dash' ? 'dash' : 'invoices'; ui.inv = null; render(); toast('Invoice deleted – job marked as no invoice needed'); break;
     }
     case 'invNoneVisit': {
       const m = jobRecs() || [ui.rec], ex = invForVisit(m);
@@ -3453,7 +3454,7 @@ document.addEventListener('click', async e => {
     case 'invOpenVisit': await openInvPdf(invForVisit(jobRecs() || [ui.rec])); break;
     case 'invOpenNow': await openInvPdf(ui.inv); break;
     case 'invView': window.open(URL.createObjectURL(ui.invPdf.blob), '_blank'); break;
-    case 'invDel': if (confirm('Delete this invoice from this phone? This cannot be undone.')) { invoices = invoices.filter(x => x.id !== ui.inv.id); saveInvoices(); deleteRemote('invoice', ui.inv.id); ui.view = ui.invFrom === 'visit' ? 'form' : 'invoices'; ui.inv = null; render(); } break;
+    case 'invDel': if (confirm('Delete this invoice from this phone? This cannot be undone.')) { invoices = invoices.filter(x => x.id !== ui.inv.id); saveInvoices(); deleteRemote('invoice', ui.inv.id); ui.view = ui.invFrom === 'visit' ? 'form' : ui.invFrom === 'dash' ? 'dash' : 'invoices'; ui.inv = null; render(); } break;
   }
 });
 document.addEventListener('input', e => {

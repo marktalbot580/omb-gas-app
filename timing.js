@@ -108,9 +108,9 @@
       if (!m || m > 960) return;   // a clock left running all night is not a real visit
       const i = invForVisit(v.forms);
       v.forms.forEach(x => used.add(x.id));
-      list.push({ types: [...new Set(v.forms.map(typeOf))].sort((a, b) => ORDER[a] - ORDER[b]), m, inv: i && !used.has(i.id) ? (used.add(i.id), invTotals(i).total) : 0 });
+      list.push({ go: 'rec', id: r.id, date: r.inspectionDate, name: (r.customer || {}).name, types: [...new Set(v.forms.map(typeOf))].sort((a, b) => ORDER[a] - ORDER[b]), m, inv: i && !used.has(i.id) ? (used.add(i.id), invTotals(i).total) : 0 });
     });
-    bookings.filter(b => inside(b.date) && mins(b) && mins(b) <= 960 && !bkForms(b).length).forEach(b => list.push({ types: [], other: b.other || 'Other job', m: mins(b), inv: 0 }));
+    bookings.filter(b => inside(b.date) && mins(b) && mins(b) <= 960 && !bkForms(b).length).forEach(b => list.push({ go: 'book', id: b.id, date: b.date, name: b.name, types: [], other: b.other || 'Other job', m: mins(b), inv: 0 }));
     const total = list.reduce((a, x) => a + x.m, 0), billed = list.filter(x => x.inv), billedMins = billed.reduce((a, x) => a + x.m, 0);
     return { list, total, visits: list.length, average: list.length ? Math.round(total / list.length) : null, perHour: billedMins ? r2(billed.reduce((a, x) => a + x.inv, 0) / (billedMins / 60)) : null };
   };

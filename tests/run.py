@@ -712,6 +712,29 @@ def run():
         check('no page errors with job timing', not errs, errs)
         ctx.close()
 
+        # ---------- tapping into dashboard reports ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, """(()=>{ customers.push({id:'c1',name:'Ann Carter',properties:[],updated:1});
+          const i=newInvoice(null); i.id='d1'; i.date=addDays(todayISO(),-50); i.due=addDays(todayISO(),-45); i.customerId='c1'; i.customer={name:'Ann Carter'}; i.lines=[{d:'Service',q:'1',p:'90'}]; persistInv(i);
+          const n=newInvoice(null); n.id='d2'; n.customerId='c1'; n.customer={name:'Ann Carter'}; n.lines=[{d:'Tap',q:'1',p:'40'}]; persistInv(n);
+          const r=newRecord(customers.at(-1),'gas'); r.id='w1'; r.status='complete'; records.push(r); ui.view='dash'; render() })()""")
+        pg.click('.fghead[data-k="age-2"]')
+        check('a late band lists who is in it', ev(pg, "(()=>{const t=document.querySelector('.fglist').innerText; return t.includes('Ann Carter') && t.includes('45 days late')})()"))
+        pg.click('.fgitem[data-go="inv"]')
+        check('tapping a name opens the invoice', ev(pg, "ui.view==='invEdit' && ui.inv.id==='d1' && document.querySelector('#view').innerText.includes('Back to the dashboard')"))
+        pg.locator('[data-act="invBack"]').first.click(); pg.wait_for_timeout(200)
+        check('Back from the invoice returns to the open list', ev(pg, "ui.view==='dash' && !!document.querySelector('.fglist')"))
+        pg.click('.fghead[data-k="work-gas"]'); pg.click('.fgitem[data-go="rec"]')
+        check('work done opens the form', ev(pg, "ui.view==='form' && ui.rec.id==='w1'"))
+        ev(pg, "exitForm()")
+        check('leaving the form returns to the dashboard', ev(pg, "ui.view==='dash'"))
+        pg.click('.fgclient [data-go="cust"]')
+        check('a top client opens their card', ev(pg, "ui.view==='custEdit' && ui.cust.id==='c1' && document.querySelector('#view').innerText.includes('Back to the dashboard') && document.body.innerHTML.includes('Ann Carter')"))
+        pg.locator('#view [data-nav="dash"]').first.click()
+        check('Back from the card returns to the dashboard', ev(pg, "ui.view==='dash' && document.querySelector('#view').innerText.includes('Top clients')"))
+        check('no page errors tapping into reports', not errs, errs)
+        ctx.close()
+
         # ---------- deposits and part payments ----------
         ctx, pg, errs = fresh(b)
         ev(pg, "settings.depPct='50'; saveSettings()")

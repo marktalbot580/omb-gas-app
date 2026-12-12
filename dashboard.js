@@ -3,7 +3,7 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sum = a => r2(a.reduce((x, y) => x + y, 0));
   const whole = n => '£' + Math.round(n).toLocaleString('en-GB');
-  let year = null, month = null, span = '30D';
+  let year = null, month = null, span = '30D', open = '', returnY = null;
   const SPANS = { '7D': [7, 'days'], '30D': [30, 'days'], '3M': [3, 'months'], '6M': [6, 'months'], '12M': [12, 'months'] };
   const back = (iso, n, unit) => {   // n days or months before a date
     if (unit === 'days') return addDays(iso, -n);
@@ -37,16 +37,17 @@
     const all = jobsDone(), jobs = all.filter(j => inside(j.date));
     const custs = [...new Set(jobs.map(j => j.k))];
     const back2 = custs.filter(k => { const first = jobs.filter(j => j.k === k).map(j => j.date).sort()[0]; return all.some(j => j.k === k && j.date < first); });
+    const done = records.filter(r => r.status === 'complete' && typeOf(r) !== 'quote' && inside(r.inspectionDate));
     const quotes = records.filter(r => r.type === 'quote' && r.status === 'complete' && inside(r.inspectionDate));
-    const qv = l => ({ n: l.length, v: sum(l.map(q => { try { return QUO.totals(q, settings).total; } catch (e) { return 0; } })) });
+    const qv = l => ({ n: l.length, list: l, v: sum(l.map(q => { try { return QUO.totals(q, settings).total; } catch (e) { return 0; } })) });
     const yes = quotes.filter(q => q.qStatus === 'accepted'), no = quotes.filter(q => q.qStatus === 'declined');
     const waits = invoices.filter(i => i.paid && inside(i.paidDate) && i.date).map(i => Math.max(0, Math.round((Date.parse(i.paidDate) - Date.parse(i.date)) / 864e5)));
     const cust = new Map();
-    inv.forEach(i => { const n = String((i.customer || {}).name || '').trim() || 'No name', k = who(i) || n, c = cust.get(k) || { l: n, v: 0 }; c.v = r2(c.v + invTotals(i).total); cust.set(k, c); });
+    inv.forEach(i => { const n = String((i.customer || {}).name || '').trim() || 'No name', k = who(i) || n, c = cust.get(k) || { l: n, v: 0, id: (customers.find(x => x.id === i.customerId) || customers.find(x => String(x.name).trim().toLowerCase() === n.toLowerCase()) || {}).id }; c.v = r2(c.v + invTotals(i).total); cust.set(k, c); });
     const work = {};
-    records.filter(r => r.status === 'complete' && typeOf(r) !== 'quote' && inside(r.inspectionDate)).forEach(r => { const t = typeOf(r); work[t] = (work[t] || 0) + 1; });
+    done.forEach(r => { const t = typeOf(r); work[t] = (work[t] || 0) + 1; });
     return {
-      time: window.timeStats(from, to), work, revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
+      time: window.timeStats(from, to), done, work, revenue, received: sum(receipts().filter(x => inside(x.date)).map(x => x.a)),
       jobs: jobs.length, invoices: inv.length, average: inv.length ? r2(revenue / inv.length) : null,
       winRate: yes.length + no.length ? Math.round(yes.length / (yes.length + no.length) * 100) : null,
       returning: custs.length ? Math.round(back2.length / custs.length * 100) : null,
@@ -58,29 +59,40 @@
   /* how many of each form were finished, e.g. gas safety checks and boiler services */
   const WORK = { gas: 'Gas safety checks', service: 'Boiler services', commission: 'Boiler commissioning', warning: 'Gas warning notices', legionella: 'Legionella risk assessments', aircon: 'Air conditioning', oil: 'Oil boiler services', oiltank: 'Oil tank checks' };
   const workName = t => WORK[t] || (OFORM.SPECS[t] ? OFORM.SPECS[t].short : FORM_SHORT[t] || t);
+  /* a line of a report: tap it to see what it is made of */
+  const line = (key, cls, head, width, items) => {
+    const inner = `<span class="row sp">${head}</span><span class="fgtrack"><i style="width:${width}%"></i></span>`;
+    if (!items || !items.length) return `<div class="fgrow ${cls}">${inner}</div>`;
+    return `<div class="fgrow ${cls}"><button type="button" class="fghead ${open === key ? 'on' : ''}" data-fg="open" data-k="${esc(key)}" aria-expanded="${open === key}">${inner}</button>${open === key ? `<div class="fglist">${items.join('')}</div>` : ''}</div>`;
+  };
+  const item = (go, id, name, sub, right) => `<button type="button" class="fgitem" data-fg="go" data-go="${go}" data-id="${esc(id)}"><span><b>${esc(name || 'No name')}</b><small>${esc(sub)}</small></span><span>${right || ''}</span></button>`;
+  const who2 = x => (x.customer || {}).name;
+  const newest = (a, b) => String(b.inspectionDate).localeCompare(String(a.inspectionDate));
   function workDone(F) {
-    const rows = [...new Set([...Object.keys(F.now.work), ...Object.keys(F.was.work)])].map(t => ({ l: workName(t), n: F.now.work[t] || 0, was: F.was.work[t] || 0 })).sort((a, b) => b.n - a.n || b.was - a.was);
+    const rows = [...new Set([...Object.keys(F.now.work), ...Object.keys(F.was.work)])].map(t => ({ t, l: workName(t), n: F.now.work[t] || 0, was: F.was.work[t] || 0 })).sort((a, b) => b.n - a.n || b.was - a.was);
     const max = Math.max(...rows.map(x => x.n), 1);
-    return rows.map(x => `<div class="fgrow fgwork"><div class="row sp"><span>${esc(x.l)}</span><span><b>${x.n}</b> <small class="muted">${x.was} before</small></span></div><div class="fgtrack"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('');
+    return rows.map(x => line('work-' + x.t, 'fgwork', `<span>${esc(x.l)}</span><span><b>${x.n}</b> <small class="muted">${x.was} before</small></span>`, x.n / max * 100,
+      F.now.done.filter(r => typeOf(r) === x.t).sort(newest).map(r => item('rec', r.id, who2(r), [ukDate(r.inspectionDate), String(r.jobAddress || '').split('\n')[0]].filter(Boolean).join(' · '))))).join('');
   }
   /* average time for each kind of visit; a visit with two forms is listed as both together */
   function timeOnSite(F, words) {
     const T = F.now.time, W = F.was.time, g = new Map();
     if (!T.visits) return `<p class="small muted" style="margin:0">No timed jobs in the last ${words} yet.</p>`;
-    T.list.forEach(x => { const l = x.types.length ? x.types.map(workName).join(' + ') : x.other, c = g.get(l) || { l, n: 0, m: 0 }; c.n++; c.m += x.m; g.set(l, c); });
+    T.list.forEach(x => { const l = x.types.length ? x.types.map(workName).join(' + ') : x.other, c = g.get(l) || { l, n: 0, m: 0, list: [] }; c.n++; c.m += x.m; c.list.push(x); g.set(l, c); });
     const rows = [...g.values()].map(c => ({ ...c, avg: Math.round(c.m / c.n) })).sort((a, b) => b.n - a.n), max = Math.max(...rows.map(x => x.avg), 1);
     return `<div class="fgtiles" style="margin-bottom:10px">
         ${tile('Average visit', longTime(T.average), change(T.average, W.average, longTime, true))}
         ${tile('Total time on site', longTime(T.total), `<span class="small muted">${T.visits} timed job${T.visits === 1 ? '' : 's'}</span>`)}
         ${tile('Invoiced per hour on site', or(T.perHour, whole), change(T.perHour, W.perHour, whole))}
-      </div><div class="card">${rows.map(x => `<div class="fgrow fgtime"><div class="row sp"><span>${esc(x.l)} <small class="muted">(${x.n})</small></span><b>${longTime(x.avg)}</b></div><div class="fgtrack"><i style="width:${x.avg / max * 100}%"></i></div></div>`).join('')}</div>`;
+      </div><div class="card">${rows.map(x => line('time-' + x.l, 'fgtime', `<span>${esc(x.l)} <small class="muted">(${x.n})</small></span><b>${longTime(x.avg)}</b>`, x.avg / max * 100,
+        x.list.sort((a, b) => b.date.localeCompare(a.date)).map(j => item(j.go, j.id, j.name, ukDate(j.date), longTime(j.m))))).join('')}</div>`;
   }
   function figures(key) {
     const [n, unit] = SPANS[key], today = todayISO(), from = back(today, n, unit), before = back(from, n, unit);
     const open = invoices.map(i => ({ i, b: invTotals(i).balance })).filter(x => x.b > 0);
     const late = x => x.i.due && x.i.due < today ? daysLate(x.i) : 0;
     const ages = [['Not due yet', x => late(x) === 0], ['1 to 30 days late', x => late(x) >= 1 && late(x) <= 30], ['31 to 60 days late', x => late(x) > 30 && late(x) <= 60], ['Over 60 days late', x => late(x) > 60]]
-      .map(([l, f]) => { const m = open.filter(f); return { l, v: sum(m.map(x => x.b)), n: m.length }; });
+      .map(([l, f]) => { const m = open.filter(f); return { l, v: sum(m.map(x => x.b)), n: m.length, list: m.sort((a, b) => late(b) - late(a) || b.b - a.b).map(x => ({ ...x, late: late(x) })) }; });
     return { now: period(from, today), was: period(before, from), owed: sum(open.map(x => x.b)), overdue: sum(ages.slice(1).map(a => a.v)), ages };
   }
   /* month by month for one year and the year before, for the graph */
@@ -99,7 +111,12 @@
   }
   const tile = (label, value, foot) => `<div class="card fgtile"><div class="small muted">${label}</div><div class="fgbig">${value}</div><div>${foot}</div></div>`;
   const or = (v, show) => v === null ? '–' : show(v);
-  const bars = (list, note) => { const max = Math.max(...list.map(x => x.v), 1); return list.map(x => `<div class="fgrow"><div class="row sp"><span>${esc(x.l)}${note ? note(x) : ''}</span><b>${money(x.v)}</b></div><div class="fgtrack"><i style="width:${x.v > 0 ? Math.max(x.v / max * 100, 2) : 0}%"></i></div></div>`).join(''); };
+  const bars = (list, note, key, items) => { const max = Math.max(...list.map(x => x.v), 1); return list.map((x, n) => line(key + '-' + n, 'fgmoney', `<span>${esc(x.l)}${note ? note(x) : ''}</span><b>${money(x.v)}</b>`, x.v > 0 ? Math.max(x.v / max * 100, 2) : 0, items && items(x))).join(''); };
+  const owing = a => a.list.map(x => item('inv', x.i.id, who2(x.i), x.late ? x.late + (x.late === 1 ? ' day late' : ' days late') : x.i.due ? 'Due ' + ukDate(x.i.due) : '', money(x.b)));
+  const quoted = s => s.list.slice().sort(newest).map(r => { let v = 0; try { v = QUO.totals(r, settings).total; } catch (e) { } return item('rec', r.id, who2(r), ukDate(r.inspectionDate), money(v)); });
+  /* top clients go straight to the customer's card */
+  const clients = list => { const max = Math.max(...list.map(x => x.v), 1); return list.map(x => { const inner = `<span class="row sp"><span>${esc(x.l)}</span><b>${money(x.v)}</b></span><span class="fgtrack"><i style="width:${x.v / max * 100}%"></i></span>`;
+    return `<div class="fgrow fgclient">${x.id ? `<button type="button" class="fghead go" data-fg="go" data-go="cust" data-id="${esc(x.id)}">${inner}</button>` : inner}</div>`; }).join(''); };
 
   function chart(F) {
     const max = Math.max(...F.now, ...F.was, 1);
@@ -125,7 +142,7 @@
     const pct = x => x + '%', days = x => x + (x === 1 ? ' day' : ' days');
     v.innerHTML = `<h1>Business dashboard</h1>
       <div class="seg fgspan">${Object.keys(SPANS).map(k => `<button type="button" class="${k === span ? 'on' : ''}" data-fg="span" data-s="${k}">${k}</button>`).join('')}</div>
-      <p class="small muted" style="margin:0 0 8px">Last ${words} compared with the ${words} before. Amounts include VAT.</p>
+      <p class="small muted" style="margin:0 0 8px">Last ${words} compared with the ${words} before. Amounts include VAT. Tap a line in a report to see who is in it.</p>
       <div class="fgtiles">
         ${tile('Revenue (invoiced)', whole(N.revenue), change(N.revenue, W.revenue, whole))}
         ${tile('Money received', whole(N.received), change(N.received, W.received, whole))}
@@ -142,17 +159,33 @@
       ${years.length > 1 ? `<div class="chips">${years.map(y => `<button type="button" class="chip ${y === year ? 'on' : ''}" data-fg="year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}
       <div class="card">${chart(months(year))}</div>
       <div class="fgcols">
-        <div><h2>Who owes you, and how late</h2><div class="card">${F.owed ? bars(F.ages, a => a.n ? ` <small class="muted">(${a.n})</small>` : '') : '<p class="small muted" style="margin:0">Nothing is waiting to be paid.</p>'}</div></div>
-        <div><h2>Quotes, last ${words}</h2><div class="card">${q.all.n ? `${bars([{ l: 'Accepted', v: q.yes.v, n: q.yes.n }, { l: 'Waiting for an answer', v: q.wait.v, n: q.wait.n }, { l: 'Declined', v: q.no.v, n: q.no.n }], x => ` <small class="muted">(${x.n})</small>`)}
+        <div><h2>Who owes you, and how late</h2><div class="card">${F.owed ? bars(F.ages, a => a.n ? ` <small class="muted">(${a.n})</small>` : '', 'age', owing) : '<p class="small muted" style="margin:0">Nothing is waiting to be paid.</p>'}</div></div>
+        <div><h2>Quotes, last ${words}</h2><div class="card">${q.all.n ? `${bars([{ l: 'Accepted', v: q.yes.v, n: q.yes.n, list: q.yes.list }, { l: 'Waiting for an answer', v: q.wait.v, n: q.wait.n, list: q.wait.list }, { l: 'Declined', v: q.no.v, n: q.no.n, list: q.no.list }], x => ` <small class="muted">(${x.n})</small>`, 'quo', quoted)}
           <p class="small muted" style="margin:8px 0 0">${decided ? `You won ${q.yes.n} of the ${decided} answered.` : 'Mark quotes accepted or declined to see how many you win.'}</p>` : `<p class="small muted" style="margin:0">No finished quotes in the last ${words}.</p>`}</div></div>
       </div>
-      <h2>Biggest customers, last ${words}</h2><div class="card">${N.top.length ? bars(N.top) : `<p class="small muted" style="margin:0">No invoices in the last ${words}.</p>`}</div>
+      <h2>Top clients, last ${words}</h2><div class="card">${N.top.length ? clients(N.top) : `<p class="small muted" style="margin:0">No invoices in the last ${words}.</p>`}</div>
       <details class="fgtable"><summary>What do these figures mean?</summary>
         <p class="small muted">A job is one customer on one day. Work done counts finished forms, so a gas check and a service on the same visit count once each. Quote win rate is accepted quotes out of those accepted or declined. Returning customers had a job with you before this period. Days to get paid runs from the invoice date to the day it was marked paid. Invoiced per hour uses only timed jobs that have an invoice, and does not include travel. Profit is not shown, because the app does not record your costs.</p></details>`;
   }
-  window.renderDash = renderDash;
+  /* leaving the customer's card for anywhere else forgets that it was opened from here */
+  const draw = render;
+  render = function () { if (!['custEdit', 'form', 'book', 'dash'].includes(ui.view)) ui.custFrom = null; draw.apply(this, arguments); };
+  window.renderDash = v => { renderDash(v); if (returnY !== null) { const y = returnY; returnY = null; setTimeout(() => window.scrollTo(0, y), 0); } };
+  function go(kind, id) {
+    const y = window.scrollY;
+    if (kind === 'inv') { const i = invoices.find(x => x.id === id); if (!i) return; returnY = y; invGo(i, 'dash'); }
+    else if (kind === 'cust') { const c = customers.find(x => x.id === id); if (!c) return; returnY = y; ui.custFrom = 'dash'; ui.cTab = 'cust'; ui.cust = JSON.parse(JSON.stringify(c)); ui.view = 'custEdit'; render(); }
+    else if (kind === 'book') { const b = bookings.find(x => x.id === id); if (!b) return; returnY = y; ui.book = { ...b, types: [...(b.types || [])] }; ui.bookFrom = 'dash'; ui.view = 'book'; render(); }
+    else {
+      const r = records.find(x => x.id === id); if (!r) return; returnY = y;
+      const m = mates(r); ui.formFrom = { view: 'dash' }; ui.job = m.length > 1 ? m.map(x => x.id) : null; ui.rec = r; ui.step = stepsOf(r).length - 1; ui.appTab = 0; ui.showErr = false; ui.pdfs = {}; ui.view = 'form'; render();
+    }
+    window.scrollTo(0, 0);
+  }
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-fg]'); if (!b) return;
+    if (b.dataset.fg === 'go') return go(b.dataset.go, b.dataset.id);
+    if (b.dataset.fg === 'open') { open = open === b.dataset.k ? '' : b.dataset.k; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     if (b.dataset.fg === 'span') span = b.dataset.s; else if (b.dataset.fg === 'year') { year = b.dataset.y; month = null; } else month = +b.dataset.m;
     const y = window.scrollY; render(); window.scrollTo(0, y);
   });
