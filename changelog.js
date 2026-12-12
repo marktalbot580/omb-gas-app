@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v327', items: ['On a laptop, Chromebook or MacBook: the customer list and details now sit side by side.', 'Drag a job to another day in the calendar week or month.', 'Press / or Ctrl+K (Cmd+K on a Mac) to search from any screen.', 'Tick several invoices to mark them paid or download the PDFs together.'] },
   { v: 'v326', items: ['Settings > Business > Services you offer: tick Gas, Oil, Air conditioning, or any mix. Only the forms and tools for your work are shown.'] },
   { v: 'v325', items: ['What’s new now has a Back button at the top, so you don’t have to scroll to the bottom to leave.'] },
   { v: 'v324', items: ['Fixed: just after midnight in the summer, new forms and the calendar could pick yesterday as today. They now always use the date on your phone.'] },

@@ -623,6 +623,34 @@ def run():
         check('no page errors with the settings cog', not errs, errs)
         ctx.close()
 
+        # ---------- laptop extras (desktop.js) ----------
+        ctx, pg, errs = fresh(b)
+        pg.set_viewport_size({'width': 1366, 'height': 800})
+        ev(pg, """(()=>{ ['Ann Carter','Bob Ellis'].forEach((n,i)=>customers.push({id:'c'+i,name:n,phone:'0770090000'+i,email:'',billing:'',properties:['1 High Street']}));
+          const m=mondayOf(localISO()); [['09:00',0],['11:00',1]].forEach(([t,c],i)=>bookings.push({id:'b'+i,date:m,time:t,mins:60,types:['gas'],name:customers[c].name,customerId:'c'+c,address:'',status:'booked'}));
+          [0,1].forEach(i=>{const v=newInvoice(null); v.id='i'+i; v.number='INV-10'+i; v.customer={name:customers[i].name}; v.lines=[{d:'Service',q:'1',p:'80'}]; persistInv(v)});
+          ui.view='customers'; render(); })()""")
+        pg.click('.spl-list [data-act=editCust][data-id=c1]')
+        check('laptop: customer list and details side by side', ev(pg, "!!document.querySelector('.spl-list .crow.sel') && document.querySelector('.spl-det [data-c=name]').value==='Bob Ellis'"))
+        pg.click('[data-act=saveCust]')
+        check('laptop: saved customer stays on screen', ev(pg, "document.querySelector('.spl-det [data-c=name]').value==='Bob Ellis'"))
+        pg.keyboard.press('Control+k'); pg.wait_for_timeout(200); pg.keyboard.type('carter'); pg.wait_for_timeout(100); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+        check('laptop: Ctrl+K searches and Enter opens the first result', ev(pg, "ui.cust && ui.cust.name==='Ann Carter'"))
+        ev(pg, "ui.view='cal'; ui.calMode='week'; render()")
+        pg.drag_and_drop('.wkcol .drag[data-id=b0]', '.wkcol:nth-child(5)')
+        check('laptop: drag a job to another day keeps its time', ev(pg, "bookings.find(x=>x.id==='b0').date===addDays(mondayOf(localISO()),4) && bookings.find(x=>x.id==='b0').time==='09:00'"))
+        ev(pg, "ui.view='invoices'; ui.invTab=''; ui.invFilter='all'; render()")
+        pg.click('[data-bulk=all]')
+        with pg.expect_download() as dl:
+            pg.click('[data-bulk=pdf]')
+        check('laptop: several invoices download as one zip', dl.value.suggested_filename.endswith('.zip'), dl.value.suggested_filename)
+        pg.click('[data-bulk=paid]'); pg.wait_for_timeout(200)
+        check('laptop: tick several invoices and mark them paid', ev(pg, "invoices.every(i=>i.paid && i.paidDate===todayISO())"))
+        pg.set_viewport_size({'width': 390, 'height': 800}); pg.wait_for_timeout(200)
+        check('phone: no laptop extras', ev(pg, "(()=>{ const no=(v,s)=>{ui.view=v;render();return !document.querySelector(s)}; return no('invoices','.bulkbar') && no('customers','.split') && no('cal','.wkboard'); })()"))
+        check('no page errors with the laptop extras', not errs, errs)
+        ctx.close()
+
         # ---------- 12v. oil forms and the work type setting ----------
         ctx, pg, errs = fresh(b)
         ev(pg, "settings.oftecReg='R12345'; saveSettings()")
