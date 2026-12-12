@@ -1,6 +1,7 @@
 /* OMB Gas Service - the Money tab: receipts (expenses), the ledger and the Accountant tab.
    Loaded after app.js; uses its globals (ui, expenses, invoices, records, settings, esc, toast, render ...).
    A receipt: { id, date, supplier, total, vat, cat, payBy, jobId, jobLabel, photos: [ids], created, updated }.
+   Income that is not on an invoice is kept the same way with inc: true (supplier = who it was from).
    Photos are kept with the other photos (photos.js). */
 'use strict';
 (() => {
@@ -38,7 +39,7 @@
   const period = () => byYear() ? yearRange(year()) : monthRange(month());
   const within = (p, d) => !!d && d >= p.from && d <= p.to;
 
-  /* ---------- money in (what has actually been received on invoices) and money out (receipts) ---------- */
+  /* ---------- income (received on invoices, or added by hand) and expenses (receipts) ---------- */
   function moneyIn() {
     const out = [];
     invoices.forEach(i => {
@@ -51,9 +52,10 @@
       (i.payments || []).forEach(p => add(numOf(p.a), p.date, true));
       if (i.paid) add(r2(T.total - sofar), i.paidDate, false);
     });
+    expenses.filter(e => e.inc).forEach(e => out.push({ kind: 'in', own: true, id: e.id, date: e.date, amount: amt(e), vat: r2(numOf(e.vat)), number: '', name: e.supplier || 'Other income', cat: 'Other income', payBy: e.payBy || '', job: e.jobLabel || '', photos: [], created: e.created }));
     return out;
   }
-  const moneyOut = () => expenses.map(e => ({ kind: 'out', id: e.id, date: e.date, amount: amt(e), vat: r2(numOf(e.vat)), name: e.supplier || e.cat || 'Receipt', supplier: e.supplier || '', cat: e.cat || '', payBy: e.payBy || '', job: e.jobLabel || '', photos: e.photos || [], created: e.created || 0 }));
+  const moneyOut = () => expenses.filter(e => !e.inc).map(e => ({ kind: 'out', id: e.id, date: e.date, amount: amt(e), vat: r2(numOf(e.vat)), name: e.supplier || e.cat || 'Receipt', supplier: e.supplier || '', cat: e.cat || '', payBy: e.payBy || '', job: e.jobLabel || '', photos: e.photos || [], created: e.created || 0 }));
   /* oldest first, with the total as it stood after each entry */
   function ledger(p) {
     let bal = 0;
@@ -69,7 +71,7 @@
     return `<div class="mnav"><button type="button" class="btn" data-mn="prev" aria-label="Earlier">‹</button><strong>${p.label}</strong><button type="button" class="btn" data-mn="next" aria-label="Later">›</button></div>`;
   };
   window.renderExpenses = function (v) {
-    const p = period(), list = expenses.filter(e => within(p, e.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
+    const p = period(), list = expenses.filter(e => !e.inc && within(p, e.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
     v.innerHTML = `<h1>Money</h1>${invTabs()}
       <button type="button" class="btn gold block mnbig" data-mn="add">+ Add receipt</button>
       ${periodBar()}
@@ -77,7 +79,7 @@
       ${list.length ? list.map(e => `<button type="button" class="item" data-mn="open" data-id="${e.id}">
           <div class="row sp"><span class="t">${esc(e.supplier || e.cat || 'Receipt')}</span><span class="t">${amt(e) ? money(amt(e)) : '<span class="badge overdue">no total</span>'}</span></div>
           <div class="row sp"><span class="s">${shortDate(e.date)} · ${esc(e.cat || 'No category')}${e.jobLabel ? ' · ' + esc(e.jobLabel) : ''}</span><span class="s">${(e.photos || []).length ? '' : 'no photo'}</span></div>
-        </button>`).join('') : `<div class="empty">${expenses.length ? 'No receipts in this month.' : 'No receipts yet.<br>Tap Add receipt and take a photo.'}</div>`}`;
+        </button>`).join('') : `<div class="empty">${expenses.some(e => !e.inc) ? 'No receipts in this month.' : 'No receipts yet.<br>Tap Add receipt and take a photo.'}</div>`}`;
   };
   window.renderLedger = function (v) {
     const p = period(), L = ledger(p), sum = k => L.reduce((a, x) => a + (x.kind === k ? x.amount : 0), 0), tin = r2(sum('in')), tout = r2(sum('out'));
@@ -90,13 +92,14 @@
     v.innerHTML = `<h1>Money</h1>${invTabs()}
       <div class="chips">${mode('month', 'By month')}${mode('year', 'By tax year')}</div>
       ${periodBar()}
-      <div class="mtiles"><div><span>Money in</span><b class="in">${money(tin)}</b></div><div><span>Money out</span><b class="out">${money(tout)}</b></div><div><span>Difference</span><b>${signed(r2(tin - tout))}</b></div></div>
-      <div class="seg ledshow">${only('all', 'All')}${only('in', 'Money in')}${only('out', 'Money out')}</div>
-      ${rows.length ? rows.slice().reverse().map(x => `<button type="button" class="item" ${x.kind === 'in' ? `data-act="openInv"` : `data-mn="open"`} data-id="${x.id}">
+      <div class="mtiles"><div><span>Income</span><b class="in">${money(tin)}</b></div><div><span>Expenses</span><b class="out">${money(tout)}</b></div><div><span>Profit</span><b>${signed(r2(tin - tout))}</b></div></div>
+      <div class="row ledadd"><button type="button" class="btn grow" data-mn="addIn">+ Add income</button><button type="button" class="btn grow" data-mn="add">+ Add expense</button></div>
+      <div class="seg ledshow">${only('all', 'All')}${only('in', 'Income')}${only('out', 'Expenses')}</div>
+      ${rows.length ? rows.slice().reverse().map(x => `<button type="button" class="item" ${x.kind === 'in' && !x.own ? `data-act="openInv"` : `data-mn="open"`} data-id="${x.id}">
           <div class="row sp"><span class="t">${esc(x.name)}</span><span class="t ${x.kind}">${x.kind === 'in' ? '+' : '−'}${money(x.amount)}</span></div>
-          <div class="row sp"><span class="s">${shortDate(x.date)} · ${esc(x.kind === 'in' ? (x.cat === 'Part payment' ? 'Part payment ' : '') + x.number : x.cat || 'Receipt')}</span><span class="s">${show === 'all' ? signed(x.bal) : money(x.bal)}</span></div>
-        </button>`).join('') : `<div class="empty">${show === 'in' ? 'Nothing paid in' : show === 'out' ? 'Nothing spent' : 'Nothing paid in or spent'} in this period.</div>`}
-      <p class="small muted">Shows payments recorded on invoices and receipts added here. It is not your bank balance.</p>`;
+          <div class="row sp"><span class="s">${shortDate(x.date)} · ${esc(x.own ? 'Added by hand' : x.kind === 'in' ? (x.cat === 'Part payment' ? 'Part payment ' : '') + x.number : x.cat || 'Receipt')}</span><span class="s">${show === 'all' ? signed(x.bal) : money(x.bal)}</span></div>
+        </button>`).join('') : `<div class="empty">${show === 'in' ? 'No income' : show === 'out' ? 'No expenses' : 'No income or expenses'} in this period.</div>`}
+      <p class="small muted">Profit is income less expenses recorded in this app, before tax. Your accountant’s figure may differ.</p>`;
   };
 
   /* ---------- add / edit a receipt ---------- */
@@ -120,8 +123,22 @@
   function openExp(e) { ui.mnAdding = false; ui.exp = e; ui.view = 'expEdit'; render(); window.scrollTo(0, 0); }
   window.renderExpEdit = function (v) {
     const e = ui.exp, ph = e.photos || [], vat = settings.vatReg === 'Yes' || e.vat;
-    const names = [...new Set(expenses.map(x => (x.supplier || '').trim()).filter(Boolean))].sort();
+    const names = [...new Set(expenses.filter(x => !!x.inc === !!e.inc).map(x => (x.supplier || '').trim()).filter(Boolean))].sort();
     const seg = (key, opts, cls) => `<div class="seg ${cls || ''}">${opts.map(o => `<button type="button" class="${e[key] === o ? 'on' : ''}" data-mn="pick" data-k="${key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+    if (e.inc) {
+      v.innerHTML = `<h1>${stored(e) ? 'Income' : 'Add income'}</h1>
+        <p class="small muted">Only for money that is not on an invoice. For an invoice, mark it paid instead, or it is counted twice.</p>
+        <label class="f"><span>Amount (£)</span><input data-x="total" inputmode="decimal" autocomplete="off" value="${esc(e.total || '')}" placeholder="0.00"></label>
+        <label class="f"><span>Who from, or what for</span><input data-x="supplier" list="mnSuppliers" autocomplete="off" autocapitalize="sentences" value="${esc(e.supplier || '')}"></label>
+        <datalist id="mnSuppliers">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        <label class="f"><span>Date received</span>${dateInp('data-x="date"', e.date)}</label>
+        <div class="f"><span>Paid by</span>${seg('payBy', PAY_METHODS)}</div>
+        ${vat ? `<label class="f"><span>VAT included (£, optional)</span><input data-x="vat" inputmode="decimal" autocomplete="off" value="${esc(e.vat || '')}"></label>` : ''}
+        <label class="f"><span>Job (optional)</span><select data-x="jobId">${jobChoices(e)}</select></label>
+        <button type="button" class="btn gold block mnbig" data-mn="done">Save income</button>
+        ${stored(e) ? '<div style="height:10px"></div><button type="button" class="btn danger block" data-mn="del">Delete income</button>' : ''}`;
+      return;
+    }
     v.innerHTML = `<h1>${stored(e) ? 'Receipt' : 'Add receipt'}</h1>
       ${ph.length ? `<div class="phs">${ph.map(id => `<div class="ph-i"><img data-pid="${id}" data-mn="zoom" alt="Receipt photo"><button type="button" data-mn="photoRm" data-pid="${id}" aria-label="Remove photo">✕</button></div>`).join('')}</div>` : ''}
       ${ph.length < MAX_PHOTOS ? `<div class="row ph-btns mnshot">
@@ -145,7 +162,7 @@
     const e = ui.exp; e[k] = t.value;
     if (k === 'jobId') e.jobLabel = t.value ? t.options[t.selectedIndex].text : '';
     if (k === 'supplier') {   // the same shop as before: fill in what it was last time, if not chosen yet
-      const last = expenses.find(x => x.id !== e.id && (x.supplier || '').toLowerCase() === t.value.trim().toLowerCase());
+      const last = expenses.find(x => x.id !== e.id && !!x.inc === !!e.inc && (x.supplier || '').toLowerCase() === t.value.trim().toLowerCase());
       if (last) ['cat', 'payBy'].forEach(f => { if (!e[f] && last[f]) { e[f] = last[f]; document.querySelectorAll(`[data-mn=pick][data-k=${f}]`).forEach(b => b.classList.toggle('on', b.dataset.v === e[f])); } });
     }
     keep(e);
@@ -191,12 +208,13 @@
   /* a name or note that starts like a spreadsheet formula is kept as plain text */
   const cell = v => { let s = String(v ?? '').replace(/\r?\n/g, ', '); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   function build(p) {
-    const L = ledger(p); let n = 0;
-    L.forEach(x => { if (x.kind === 'out') x.number = 'R' + String(++n).padStart(3, '0'); });
-    const rows = [['Date', 'In or out', 'Invoice or receipt number', 'Customer or supplier', 'Category', 'Paid by', 'Money in', 'Money out', 'VAT', 'Job', 'Receipt photo']];
-    L.forEach(x => rows.push([ukDate(x.date), x.kind === 'in' ? 'Money in' : 'Money out', x.number, x.kind === 'out' ? x.supplier : x.name, x.cat, x.payBy, x.kind === 'in' ? x.amount.toFixed(2) : '', x.kind === 'out' ? x.amount.toFixed(2) : '', x.vat ? x.vat.toFixed(2) : '', x.job, x.kind === 'out' ? (x.photos.length ? 'Yes' : 'No photo') : '']));
+    const L = ledger(p); let n = 0, k = 0;
+    L.forEach(x => { if (x.kind === 'out') x.number = 'R' + String(++n).padStart(3, '0'); else if (x.own) x.number = 'I' + String(++k).padStart(3, '0'); });
+    const rows = [['Date', 'Income or expense', 'Invoice or receipt number', 'Customer or supplier', 'Category', 'Paid by', 'Income', 'Expenses', 'VAT', 'Job', 'Receipt photo']];
+    L.forEach(x => rows.push([ukDate(x.date), x.kind === 'in' ? 'Income' : 'Expense', x.number, x.kind === 'out' ? x.supplier : x.name, x.cat, x.payBy, x.kind === 'in' ? x.amount.toFixed(2) : '', x.kind === 'out' ? x.amount.toFixed(2) : '', x.vat ? x.vat.toFixed(2) : '', x.job, x.kind === 'out' ? (x.photos.length ? 'Yes' : 'No photo') : '']));
     const tot = k => r2(L.reduce((a, x) => a + (x.kind === k ? x.amount : 0), 0)).toFixed(2);
     rows.push(['', 'Totals', '', '', '', '', tot('in'), tot('out'), '', '', '']);
+    rows.push(['', 'Profit', '', '', '', '', r2(tot('in') - tot('out')).toFixed(2), '', '', '', '']);
     return { L, csv: '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n') };
   }
   async function photoPages(doc, L, title, first) {
@@ -221,7 +239,7 @@
   }
 
   /* ---------- print for accountant: any mix of invoices, the expenses list and the receipt photos ---------- */
-  const PARTS = [['inv', 'Invoices'], ['exp', 'Expenses list'], ['rec', 'Receipt photos']];
+  const PARTS = [['inv', 'Invoices and other income'], ['exp', 'Expenses list'], ['rec', 'Receipt photos']];
   const invoicesIn = p => invoices.filter(i => within(p, i.date));
   function expensePages(doc, L, title) {
     const OUT = L.filter(x => x.kind === 'out'), sum = k => r2(OUT.reduce((a, x) => a + (x[k] || 0), 0));
@@ -244,12 +262,28 @@
     doc.text('TOTAL', 52, y); if (sum('vat')) doc.text(money(sum('vat')), 176, y, { align: 'right' }); doc.text(money(sum('amount')), 198, y, { align: 'right' });
     if (none) { y += 7; font(9); doc.text(`${none} receipt${none === 1 ? ' has' : 's have'} no photo.`, 12, y); }
   }
+  /* income added by hand is not on any invoice, so it gets its own short list after them */
+  function incomePages(doc, L, title) {
+    const IN = L.filter(x => x.own);
+    let y = 16;
+    const font = (size, bold) => { doc.setTextColor(20); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); };
+    const fit = (t, w) => { const l = doc.splitTextToSize(String(t || ''), w); return l.length > 1 ? l[0].slice(0, -1) + '…' : l[0] || ''; };
+    const cols = () => { font(9, true); doc.text('Date', 12, y); doc.text('Number', 34, y); doc.text('From', 52, y); doc.text('Paid by', 142, y); doc.text('VAT', 176, y, { align: 'right' }); doc.text('Amount', 198, y, { align: 'right' }); doc.setDrawColor(150); doc.setLineWidth(0.2); doc.line(12, y + 1.5, 198, y + 1.5); y += 6; };
+    font(16, true); doc.text('Other income (not on an invoice)', 12, y); y += 6; font(10); doc.text([settings.businessName, title].filter(Boolean).join('  -  '), 12, y); y += 9; cols();
+    IN.forEach(x => {
+      if (y > 275) { doc.addPage(); y = 16; cols(); }
+      font(9); doc.text(ukDate(x.date), 12, y); doc.text(x.number, 34, y); doc.text(fit(x.name, 86), 52, y); doc.text(fit(x.payBy, 24), 142, y);
+      doc.text(x.vat ? money(x.vat) : '-', 176, y, { align: 'right' }); doc.text(money(x.amount), 198, y, { align: 'right' }); y += 5.2;
+    });
+    doc.setDrawColor(20); doc.line(12, y - 2.5, 198, y - 2.5); y += 2; font(10, true); doc.text('TOTAL', 52, y); doc.text(money(r2(IN.reduce((a, x) => a + x.amount, 0))), 198, y, { align: 'right' });
+  }
   async function reportPdf(p, parts) {
     await ombPdfLoad();
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), { L } = build(p), title = `${ukDate(p.from)} to ${ukDate(p.to)}`;
     let used = false;
     const next = () => { if (used) doc.addPage('a4', 'portrait'); used = true; };
     if (parts.inv && invoicesIn(p).length) { next(); await buildStatementPdf(invoicesIn(p), settings, { doc, periodText: title, basisText: 'All invoices, by invoice date', mode: 'compact' }); }
+    if (parts.inv && L.some(x => x.own)) { next(); incomePages(doc, L, title); }
     if (parts.exp && L.some(x => x.kind === 'out')) { next(); expensePages(doc, L, title); }
     if (parts.rec && L.some(x => x.kind === 'out' && x.photos.length)) { await photoPages(doc, L, title, !used); used = true; }
     return used ? doc.output('blob') : null;
@@ -318,7 +352,7 @@
     v.innerHTML = `<h1>Money</h1>${invTabs()}
       <div class="chips">${presets().map((p, i) => `<button type="button" class="chip ${p[1].from === a.from && p[1].to === a.to ? 'on' : ''}" data-mn="accP" data-i="${i}">${p[0]}</button>`).join('')}</div>
       <div class="row mndates"><div class="grow"><label class="f"><span>From</span>${dateInp('data-acc="from"', a.from)}</label></div><div class="grow"><label class="f"><span>To</span>${dateInp('data-acc="to"', a.to)}</label></div></div>
-      <div class="mtiles"><div><span>Money in</span><b class="in">${money(sum('in'))}</b></div><div><span>Money out</span><b class="out">${money(sum('out'))}</b></div><div><span>Difference</span><b>${signed(r2(sum('in') - sum('out')))}</b></div></div>
+      <div class="mtiles"><div><span>Income</span><b class="in">${money(sum('in'))}</b></div><div><span>Expenses</span><b class="out">${money(sum('out'))}</b></div><div><span>Profit</span><b>${signed(r2(sum('in') - sum('out')))}</b></div></div>
       <p class="small muted">${ok ? `${OUT.length} receipt${OUT.length === 1 ? '' : 's'}${none ? `, ${none} with no photo` : ''}.` : 'Check the two dates.'}</p>
       <button type="button" class="btn gold block mnbig" data-mn="print">Print for accountant</button>
       <button type="button" class="btn block mnbig" data-mn="send">Send to accountant</button>
@@ -372,7 +406,7 @@
         if (!L.length) { toast('Nothing to send for those dates'); return; }
         const mine = ++made; out.innerHTML = '<p class="small muted">Making the files…</p>';
         try {
-          const stem = `${range.from} to ${range.to}`, list = [new File([csv], `Money ${stem}.csv`, { type: 'text/csv' })];
+          const stem = `${range.from} to ${range.to}`, list = [new File([csv], `Income and expenses ${stem}.csv`, { type: 'text/csv' })];
           const pdf = await receiptsPdf(L, title); if (pdf) list.push(new File([pdf], `Receipts ${stem}.pdf`, { type: 'application/pdf' }));
           if (mine !== made) return;   // the dates were changed while these were being made
           files = list;
@@ -387,7 +421,7 @@
       }
       if (!files) return;
       if (a === 'dl') { files.forEach(download); toast('Saved to your Downloads folder'); return; }
-      await emailFiles(files, q('#mnMail').value.trim(), `${settings.businessName || 'Accounts'}: ${title}`, `Please find attached my money in and out${files.length > 1 ? ' and receipts' : ''} for ${title}.`);
+      await emailFiles(files, q('#mnMail').value.trim(), `${settings.businessName || 'Accounts'}: ${title}`, `Please find attached my income and expenses${files.length > 1 ? ' and receipts' : ''} for ${title}.`);
     });
     document.body.appendChild(o);
   }
@@ -396,9 +430,10 @@
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-mn]'); if (!b) return;
     const a = b.dataset.mn;
-    if (!['add', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm', 'show'].includes(a)) return;   // the manuals tool uses data-mn too
+    if (!['add', 'addIn', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm', 'show'].includes(a)) return;   // the manuals tool uses data-mn too
     ev.stopImmediatePropagation();
     if (a === 'add') { if (!locked()) openExp({ id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
+    else if (a === 'addIn') { if (!locked()) openExp({ id: uid(), inc: true, date: todayISO(), supplier: '', total: '', vat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
     else if (a === 'open') { const e = expenses.find(x => x.id === b.dataset.id); if (e) openExp(e); }
     else if (a === 'prev' || a === 'next') { const d = a === 'prev' ? -1 : 1; if (byYear()) ui.mnYear = year() + d; else ui.mnMonth = shiftMonth(month(), d); render(); }
     else if (a === 'mode') { ui.mnMode = b.dataset.v; render(); }
@@ -417,12 +452,14 @@
     else if (a === 'pick') { ui.exp[b.dataset.k] = b.dataset.v; keep(ui.exp); b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }
     else if (a === 'photoRm') { if (!confirm('Remove this photo?')) return; ui.exp.photos = ui.exp.photos.filter(x => x !== b.dataset.pid); PH.dropAll([b.dataset.pid]); keep(ui.exp); render(); }
     else if (a === 'done') {
-      if (!amt(ui.exp)) { toast('Type the total from the receipt'); return; }
-      keep(ui.exp); ui.mnMonth = (ui.exp.date || todayISO()).slice(0, 7); ui.view = 'invoices'; if (ui.invTab !== 'led') ui.invTab = 'exp'; render(); toast('Receipt saved'); syncAll();
+      const inc = ui.exp.inc;
+      if (!amt(ui.exp)) { toast(inc ? 'Type the amount' : 'Type the total from the receipt'); return; }
+      if (inc) { ui.invTab = 'led'; ui.ledShow = 'all'; }
+      keep(ui.exp); ui.mnMonth = (ui.exp.date || todayISO()).slice(0, 7); ui.view = 'invoices'; if (ui.invTab !== 'led') ui.invTab = 'exp'; render(); toast(inc ? 'Income saved' : 'Receipt saved'); syncAll();
     } else if (a === 'del') {
-      if (!confirm('Delete this receipt? This cannot be undone.')) return;
+      if (!confirm(`Delete this ${ui.exp.inc ? 'income' : 'receipt'}? This cannot be undone.`)) return;
       const e = ui.exp; expenses = expenses.filter(x => x.id !== e.id); saveExpenses(); PH.dropAll(e.photos || []); deleteRemote('expense', e.id);
-      ui.exp = null; ui.view = 'invoices'; render(); toast('Receipt deleted'); syncAll();
+      ui.exp = null; ui.view = 'invoices'; render(); toast(e.inc ? 'Income deleted' : 'Receipt deleted'); syncAll();
     }
   }, true);
 })();

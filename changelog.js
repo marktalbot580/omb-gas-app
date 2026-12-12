@@ -1,6 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
-  { v: 'v341', items: ['Ledger: show All, just Money in or just Money out.'] },
+  { v: 'v341', items: ['Ledger and Accountant now say Income, Expenses and Profit.', 'Ledger: show All, just Income or just Expenses.', 'Ledger: tap + Add income for money that is not on an invoice, or + Add expense.'] },
   { v: 'v340', items: ['Money has a new Accountant tab. Pick the dates, tap Print for accountant, then tick Invoices, Expenses list and Receipt photos, or just the ones you want. You get one PDF to print, email or download.', 'Send to accountant, the invoice print options and the yearly summary are all on that tab now.', 'Receipts: tap + Add type to make your own, such as Parking. Remove them in Settings, then Money.', 'The tabs now run in job order: Quotes, Invoices, Expenses, Ledger, Accountant.'] },
   { v: 'v339', items: ['Sales is now called Money, with four tabs: Invoices, Quotes, Expenses and Ledger.', 'Expenses: tap Add receipt, take a photo, type the total and tap what it was.', 'Ledger: money in and money out, by month or tax year, with a running total.', 'Send to accountant: pick the dates and send a spreadsheet of money in and out, with your receipt photos in one PDF.'] },
   { v: 'v338', items: ['The week view on a laptop now has faint lines at the half and quarter hours.', 'No email saved for a customer? Tap the Email button, type the address and it is saved to their card and the email opens.'] },

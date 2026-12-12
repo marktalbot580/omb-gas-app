@@ -545,3 +545,4 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 .mnnew{margin-top:8px;gap:8px}.mnnew input{flex:1;min-width:0}.mnnew .btn{flex:none}
 .mntype{align-items:center;gap:10px;margin-top:8px}.mntype span{min-width:0;overflow-wrap:anywhere}
 .seg.ledshow{margin:10px 0}
+.row.ledadd{gap:8px;margin-top:10px}.ledadd .btn{min-width:0;padding-left:6px;padding-right:6px}
