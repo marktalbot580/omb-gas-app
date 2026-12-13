@@ -23,7 +23,9 @@
     <div class="card"><p class="small muted" style="margin-top:0">Materials, Fuel, Tools and Other are always there. Add your own with <b>+ Add type</b> when you add a receipt.</p>
       ${ownTypes().map((t, i) => `<div class="row sp mntype"><span>${esc(t)}</span><button type="button" class="btn danger" data-mn="typeRm" data-i="${i}">Remove</button></div>`).join('')}</div>`;
   document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'mnType') { ev.preventDefault(); if (!locked()) addType(); } });
-  const amt = e => r2(Math.max(numOf(e.total), 0));
+  /* a comma typed for the decimal point (12,50) is still twelve pounds fifty, not 1250 */
+  const num = v => numOf(String(v ?? '').replace(/,(\d{1,2})\s*$/, '.$1'));
+  const amt = e => r2(Math.max(num(e.total), 0));
   const shortDate = iso => iso ? +iso.slice(8, 10) + ' ' + MONTHS[+iso.slice(5, 7) - 1].slice(0, 3) : '';
   const locked = () => { if (CLOUD.locked()) { lockedMsg(); return true; } return false; };
 
@@ -52,10 +54,10 @@
       (i.payments || []).forEach(p => add(numOf(p.a), p.date, true));
       if (i.paid) add(r2(T.total - sofar), i.paidDate, false);
     });
-    expenses.filter(e => e.inc).forEach(e => out.push({ kind: 'in', own: true, id: e.id, date: e.date, amount: amt(e), vat: r2(numOf(e.vat)), number: '', name: e.supplier || 'Other income', cat: 'Other income', payBy: e.payBy || '', job: e.jobLabel || '', photos: [], created: e.created }));
+    expenses.filter(e => e.inc).forEach(e => out.push({ kind: 'in', own: true, id: e.id, date: e.date, amount: amt(e), vat: r2(num(e.vat)), number: '', name: e.supplier || 'Other income', cat: 'Other income', payBy: e.payBy || '', job: e.jobLabel || '', photos: [], created: e.created }));
     return out;
   }
-  const moneyOut = () => expenses.filter(e => !e.inc).map(e => ({ kind: 'out', id: e.id, date: e.date, amount: amt(e), vat: r2(numOf(e.vat)), name: e.supplier || e.cat || 'Receipt', supplier: e.supplier || '', cat: e.cat || '', payBy: e.payBy || '', job: e.jobLabel || '', photos: e.photos || [], created: e.created || 0 }));
+  const moneyOut = () => expenses.filter(e => !e.inc).map(e => ({ kind: 'out', id: e.id, date: e.date, amount: amt(e), vat: r2(num(e.vat)), name: e.supplier || e.cat || 'Receipt', supplier: e.supplier || '', cat: e.cat || '', payBy: e.payBy || '', job: e.jobLabel || '', photos: e.photos || [], created: e.created || 0 }));
   /* oldest first, with the total as it stood after each entry */
   function ledger(p) {
     let bal = 0;
@@ -183,7 +185,11 @@
   };
   function typed(ev) {
     const t = ev.target, k = t && t.dataset && t.dataset.x; if (!k || ui.view !== 'expEdit' || locked()) return;
-    const e = ui.exp; e[k] = t.value;
+    const e = ui.exp;
+    if (k === 'date' && !t.value) {   // without a date it would drop out of every list and report, so the old one stays
+      t.value = e.date; const box = t.parentNode.querySelector('.dtx'); if (box) box.value = ukDate(e.date); return;
+    }
+    e[k] = t.value;
     if (k === 'custId') { e.custName = t.value ? t.options[t.selectedIndex].text : ''; e.jobId = ''; e.jobLabel = e.custName; }
     if (k === 'jobId') { e.custId = custOf({ ...e, custId: document.querySelector('[data-x=custId]').value }); e.custName = e.custName || custList().get(e.custId) || ''; e.jobLabel = e.custId ? jobLabelFor(e) : ''; }
     if (k === 'supplier') {   // the same shop as before: fill in what it was last time, if not chosen yet
