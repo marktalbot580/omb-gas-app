@@ -583,6 +583,20 @@ def run():
         check('tapping it opens the income, not an invoice', ev(pg, "ui.view==='expEdit' && ui.exp.inc===true"))
         pg.click('[data-mn=del]'); pg.wait_for_timeout(150)
         check('income can be deleted', ev(pg, "expenses.length") == n_exp)
+        ev(pg, """(()=>{ const c={id:'cJ',name:'Zed Job',properties:[]}; customers.push(c);
+  const a=newRecord(c,'gas'); a.jobId='JA'; a.inspectionDate='2026-01-05'; a.jobAddress='1 Old Rd'; persistRec(a);
+  const b=newRecord(c,'gas'); b.jobId='JB'; b.inspectionDate='2026-11-20'; b.jobAddress='2 New Rd'; persistRec(b);
+  const b2=newRecord(c,'service'); b2.jobId='JB'; b2.inspectionDate='2026-11-20'; b2.jobAddress='2 New Rd'; persistRec(b2); ui.view='invoices'; ui.invTab='exp'; render(); })()""")
+        pg.click('[data-mn=add]')
+        check('no job list until a customer is picked', ev(pg, "!!document.querySelector('[data-x=custId]') && !document.querySelector('[data-x=jobId]')"))
+        pg.select_option('[data-x=custId]', 'cJ')
+        opts = ev(pg, "[...document.querySelectorAll('[data-x=jobId] option')].map(o=>o.value).join()")
+        check('their jobs are listed newest first, one per visit', opts == ',JB,JA', opts)
+        pg.select_option('[data-x=jobId]', 'JB')
+        check('the job and customer are kept on the receipt', ev(pg, "ui.exp.custId==='cJ' && ui.exp.jobId==='JB' && ui.exp.jobLabel.startsWith('Zed Job, 2 New Rd')"))
+        pg.select_option('[data-x=custId]', '')
+        check('clearing the customer clears the job', ev(pg, "ui.exp.jobId==='' && ui.exp.jobLabel===''"))
+        ev(pg, "ui.view='invoices'; ui.invTab='exp'; render()")
         pg.click('[data-act=invTab][data-t=acc]')
         check('Money tabs run Quotes, Invoices, Expenses, Ledger, Accountant', ev(pg, "[...document.querySelectorAll('.mtabs button')].map(b=>b.dataset.t).join()") == 'quotes,inv,exp,led,acc')
         pg.click('[data-mn=print]'); pg.click('#mnPrint [data-s=p][data-i="0"]'); pg.click('#mnPrint [data-s=make]'); pg.wait_for_selector('#mnPrint [data-s=mail]')

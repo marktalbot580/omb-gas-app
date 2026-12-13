@@ -1,6 +1,6 @@
 /* OMB Gas Service - the Money tab: receipts (expenses), the ledger and the Accountant tab.
    Loaded after app.js; uses its globals (ui, expenses, invoices, records, settings, esc, toast, render ...).
-   A receipt: { id, date, supplier, total, vat, cat, payBy, jobId, jobLabel, photos: [ids], created, updated }.
+   A receipt: { id, date, supplier, total, vat, cat, payBy, custId, custName, jobId, jobLabel, photos: [ids], created, updated }.
    Income that is not on an invoice is kept the same way with inc: true (supplier = who it was from).
    Photos are kept with the other photos (photos.js). */
 'use strict';
@@ -103,14 +103,38 @@
   };
 
   /* ---------- add / edit a receipt ---------- */
-  function jobChoices(cur) {
-    const seen = new Map();
-    records.slice().sort((a, b) => (b.inspectionDate || '').localeCompare(a.inspectionDate || '') || (b.updated || 0) - (a.updated || 0)).forEach(r => {
-      const id = r.jobId || r.id; if (seen.has(id) || seen.size >= 40 || !(r.customer || {}).name) return;
-      seen.set(id, [r.customer.name, addrFirst(r.jobAddress || ''), shortDate(r.inspectionDate)].filter(Boolean).join(', '));
+  /* pick the customer first, then one of their jobs, newest first. Forms done on the same visit share a job. */
+  const nameKey = n => String(n || '').trim().toLowerCase();
+  const custKeyOf = r => {   // a saved customer's id, or the name for a job that was never saved to Customers
+    if (r.customerId && customers.some(c => c.id === r.customerId)) return r.customerId;
+    const nm = nameKey((r.customer || {}).name); if (!nm) return '';
+    const c = customers.find(x => nameKey(x.name) === nm); return c ? c.id : 'name:' + nm;
+  };
+  const custOf = e => { if (e.custId) return e.custId; const r = e.jobId && records.find(x => (x.jobId || x.id) === e.jobId); return r ? custKeyOf(r) : ''; };
+  const custList = () => {
+    const m = new Map([...customers].filter(c => String(c.name || '').trim()).sort(custAlpha).map(c => [c.id, c.name]));
+    records.forEach(r => { const k = custKeyOf(r); if (k && !m.has(k)) m.set(k, r.customer.name); });
+    return m;
+  };
+  function jobsOf(key) {
+    const jobs = new Map();
+    records.filter(r => key && custKeyOf(r) === key).sort((a, b) => (b.inspectionDate || '').localeCompare(a.inspectionDate || '') || (b.updated || 0) - (a.updated || 0)).forEach(r => {
+      const id = r.jobId || r.id, j = jobs.get(id) || { id, date: r.inspectionDate, addr: addrFirst(r.jobAddress || ''), types: [] };
+      const t = FORM_SHORT[typeOf(r)]; if (t && !j.types.includes(t)) j.types.push(t);
+      jobs.set(id, j);
     });
-    if (cur.jobId && !seen.has(cur.jobId)) seen.set(cur.jobId, cur.jobLabel || 'Earlier job');
-    return `<option value="">No job</option>` + [...seen].map(([id, l]) => `<option value="${esc(id)}" ${cur.jobId === id ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    return [...jobs.values()];
+  }
+  const jobText = j => [j.date ? ukDate(j.date) : 'No date', j.types.join(' + '), j.addr].filter(Boolean).join(', ');
+  /* what is shown on the receipt list and sent to the accountant */
+  const jobLabelFor = e => { const j = jobsOf(e.custId).find(x => x.id === e.jobId); return [e.custName, j && j.addr, j && j.date && ukDate(j.date)].filter(Boolean).join(', '); };
+  function jobPickers(e) {
+    const custs = custList(), key = custOf(e), jobs = jobsOf(key);
+    if (key && !custs.has(key)) custs.set(key, e.custName || 'Earlier customer');
+    const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
+    const gone = e.jobId && !jobs.some(j => j.id === e.jobId);
+    return `<label class="f"><span>Customer (optional)</span><select data-x="custId">${opt('', 'No customer')}${[...custs].map(([v, l]) => opt(v, l, v === key)).join('')}</select></label>
+      ${key || gone ? `<label class="f"><span>Job (optional)</span><select data-x="jobId">${opt('', jobs.length ? 'No particular job' : 'No jobs yet for this customer')}${jobs.map(j => opt(j.id, jobText(j), j.id === e.jobId)).join('')}${gone ? opt(e.jobId, e.jobLabel || 'Earlier job', true) : ''}</select></label>` : ''}`;
   }
   const stored = e => expenses.some(x => x.id === e.id);
   let syncT = 0;
@@ -134,7 +158,7 @@
         <label class="f"><span>Date received</span>${dateInp('data-x="date"', e.date)}</label>
         <div class="f"><span>Paid by</span>${seg('payBy', PAY_METHODS)}</div>
         ${vat ? `<label class="f"><span>VAT included (£, optional)</span><input data-x="vat" inputmode="decimal" autocomplete="off" value="${esc(e.vat || '')}"></label>` : ''}
-        <label class="f"><span>Job (optional)</span><select data-x="jobId">${jobChoices(e)}</select></label>
+        ${jobPickers(e)}
         <button type="button" class="btn gold block mnbig" data-mn="done">Save income</button>
         ${stored(e) ? '<div style="height:10px"></div><button type="button" class="btn danger block" data-mn="del">Delete income</button>' : ''}`;
       return;
@@ -153,14 +177,15 @@
       <label class="f"><span>Date on the receipt</span>${dateInp('data-x="date"', e.date)}</label>
       <div class="f"><span>Paid by</span>${seg('payBy', PAY_METHODS)}</div>
       ${vat ? `<label class="f"><span>VAT shown on the receipt (£, optional)</span><input data-x="vat" inputmode="decimal" autocomplete="off" value="${esc(e.vat || '')}"></label>` : ''}
-      <label class="f"><span>Job (optional)</span><select data-x="jobId">${jobChoices(e)}</select></label>
+      ${jobPickers(e)}
       <button type="button" class="btn gold block mnbig" data-mn="done">Save receipt</button>
       ${stored(e) ? '<div style="height:10px"></div><button type="button" class="btn danger block" data-mn="del">Delete receipt</button>' : ''}`;
   };
   function typed(ev) {
     const t = ev.target, k = t && t.dataset && t.dataset.x; if (!k || ui.view !== 'expEdit' || locked()) return;
     const e = ui.exp; e[k] = t.value;
-    if (k === 'jobId') e.jobLabel = t.value ? t.options[t.selectedIndex].text : '';
+    if (k === 'custId') { e.custName = t.value ? t.options[t.selectedIndex].text : ''; e.jobId = ''; e.jobLabel = e.custName; }
+    if (k === 'jobId') { e.custId = custOf({ ...e, custId: document.querySelector('[data-x=custId]').value }); e.custName = e.custName || custList().get(e.custId) || ''; e.jobLabel = e.custId ? jobLabelFor(e) : ''; }
     if (k === 'supplier') {   // the same shop as before: fill in what it was last time, if not chosen yet
       const last = expenses.find(x => x.id !== e.id && !!x.inc === !!e.inc && (x.supplier || '').toLowerCase() === t.value.trim().toLowerCase());
       if (last) ['cat', 'payBy'].forEach(f => { if (!e[f] && last[f]) { e[f] = last[f]; document.querySelectorAll(`[data-mn=pick][data-k=${f}]`).forEach(b => b.classList.toggle('on', b.dataset.v === e[f])); } });
@@ -169,6 +194,10 @@
   }
   document.addEventListener('input', typed);
   document.addEventListener('change', typed);
+  document.addEventListener('change', ev => {   // the job list depends on the customer, so draw it again
+    const t = ev.target; if (!t || !t.dataset || t.dataset.x !== 'custId' || ui.view !== 'expEdit') return;
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  });
 
   /* receipts need to stay readable, so they are kept a little larger than fault photos */
   function shrink(file) {
