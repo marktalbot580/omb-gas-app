@@ -1,6 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
-  { v: 'v343', items: ['Receipts and added income always keep a date, and an amount typed as 12,50 is read as £12.50.'] },
+  { v: 'v343', items: ['Print for accountant can start with a Summary page: income received, expenses, profit and each payment.', 'Receipts and added income always keep a date, and an amount typed as 12,50 is read as £12.50.'] },
   { v: 'v342', items: ['Receipts and added income: pick the customer first, then their job, newest first.'] },
   { v: 'v341', items: ['Ledger and Accountant now say Income, Expenses and Profit.', 'Ledger: show All, just Income or just Expenses.', 'Ledger: tap + Add income for money that is not on an invoice, or + Add expense.'] },
   { v: 'v340', items: ['Money has a new Accountant tab. Pick the dates, tap Print for accountant, then tick Invoices, Expenses list and Receipt photos, or just the ones you want. You get one PDF to print, email or download.', 'Send to accountant, the invoice print options and the yearly summary are all on that tab now.', 'Receipts: tap + Add type to make your own, such as Parking. Remove them in Settings, then Money.', 'The tabs now run in job order: Quotes, Invoices, Expenses, Ledger, Accountant.'] },

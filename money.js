@@ -274,7 +274,7 @@
   }
 
   /* ---------- print for accountant: any mix of invoices, the expenses list and the receipt photos ---------- */
-  const PARTS = [['inv', 'Invoices and other income'], ['exp', 'Expenses list'], ['rec', 'Receipt photos']];
+  const PARTS = [['sum', 'Summary (income, expenses, profit)'], ['inv', 'Invoices and other income'], ['exp', 'Expenses list'], ['rec', 'Receipt photos']];
   const invoicesIn = p => invoices.filter(i => within(p, i.date));
   function expensePages(doc, L, title) {
     const OUT = L.filter(x => x.kind === 'out'), sum = k => r2(OUT.reduce((a, x) => a + (x[k] || 0), 0));
@@ -312,11 +312,41 @@
     });
     doc.setDrawColor(20); doc.line(12, y - 2.5, 198, y - 2.5); y += 2; font(10, true); doc.text('TOTAL', 52, y); doc.text(money(r2(IN.reduce((a, x) => a + x.amount, 0))), 198, y, { align: 'right' });
   }
+  /* the front page: the same three figures as the screen, then every payment that makes up the income (by the date it was paid) */
+  function summaryPages(doc, L, title) {
+    const IN = L.filter(x => x.kind === 'in'), sum = a => r2(a.reduce((n, x) => n + x.amount, 0)), vatOf = a => r2(a.reduce((n, x) => n + (x.vat || 0), 0));
+    const OUT = L.filter(x => x.kind === 'out'), tin = sum(IN), tout = sum(OUT), profit = r2(tin - tout), vin = vatOf(IN), vout = vatOf(OUT);
+    const font = (size, bold) => { doc.setTextColor(20); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); };
+    const fit = (t, w) => { const l = doc.splitTextToSize(String(t || ''), w); return l.length > 1 ? l[0].slice(0, -1) + '…' : l[0] || ''; };
+    const rule = (at, grey) => { doc.setDrawColor(grey ? 150 : 20); doc.setLineWidth(0.2); doc.line(12, at, 198, at); };
+    let y = 16;
+    font(16, true); doc.text('Summary', 12, y); font(10); doc.text(settings.businessName || '', 198, y, { align: 'right' });
+    y += 6; doc.text(title, 12, y); y += 11;
+    [['Income received', tin, vin], ['Expenses', tout, vout], ['Profit', profit, 0]].forEach(([label, n, vat], i) => {
+      if (i === 2) { rule(y - 4.5); y += 1; }
+      font(12, i === 2); doc.text(label, 12, y); doc.text((n < 0 ? '-' : '') + money(Math.abs(n)), 110, y, { align: 'right' });
+      if (vat) { font(9); doc.text(`includes VAT ${money(vat)}`, 116, y); }
+      y += 7;
+    });
+    font(9); doc.text('Income is money received, by the date it was paid. Profit is income less expenses, before tax.', 12, y);
+    y += 4.5; doc.text('Invoice pages list invoices by invoice date, so their totals can differ from the income above.', 12, y);
+    y += 11; font(12, true); doc.text('Income received', 12, y); y += 7;
+    if (!IN.length) { font(10); doc.text('No income received in this period.', 12, y); return; }
+    const cols = () => { font(9, true); doc.text('Date paid', 12, y); doc.text('Number', 34, y); doc.text('From', 56, y); doc.text('Type', 116, y); doc.text('Paid by', 142, y); doc.text('VAT', 176, y, { align: 'right' }); doc.text('Amount', 198, y, { align: 'right' }); rule(y + 1.5, true); y += 6; };
+    cols();
+    IN.forEach(x => {
+      if (y > 275) { doc.addPage(); y = 16; cols(); }
+      font(9); doc.text(ukDate(x.date), 12, y); doc.text(x.number, 34, y); doc.text(fit(x.name, 58), 56, y); doc.text(fit(x.cat, 25), 116, y); doc.text(fit(x.payBy || '-', 24), 142, y);
+      doc.text(x.vat ? money(x.vat) : '-', 176, y, { align: 'right' }); doc.text(money(x.amount), 198, y, { align: 'right' }); y += 5.2;
+    });
+    rule(y - 2.5); y += 2; font(10, true); doc.text('TOTAL', 56, y); if (vin) doc.text(money(vin), 176, y, { align: 'right' }); doc.text(money(tin), 198, y, { align: 'right' });
+  }
   async function reportPdf(p, parts) {
     await ombPdfLoad();
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), { L } = build(p), title = `${ukDate(p.from)} to ${ukDate(p.to)}`;
     let used = false;
     const next = () => { if (used) doc.addPage('a4', 'portrait'); used = true; };
+    if (parts.sum && L.length) { next(); summaryPages(doc, L, title); }
     if (parts.inv && invoicesIn(p).length) { next(); await buildStatementPdf(invoicesIn(p), settings, { doc, periodText: title, basisText: 'All invoices, by invoice date', mode: 'compact' }); }
     if (parts.inv && L.some(x => x.own)) { next(); incomePages(doc, L, title); }
     if (parts.exp && L.some(x => x.kind === 'out')) { next(); expensePages(doc, L, title); }
@@ -378,7 +408,7 @@
 
   /* ---------- the Accountant tab ---------- */
   function accState() {
-    if (!ui.acc) ui.acc = { ...presets()[3][1], parts: { inv: true, exp: true, rec: true } };   // this tax year
+    if (!ui.acc) ui.acc = { ...presets()[3][1], parts: { sum: true, inv: true, exp: true, rec: true } };   // this tax year
     return ui.acc;
   }
   window.renderAccountant = function (v) {

@@ -606,7 +606,7 @@ def run():
         check('Money tabs run Quotes, Invoices, Expenses, Ledger, Accountant', ev(pg, "[...document.querySelectorAll('.mtabs button')].map(b=>b.dataset.t).join()") == 'quotes,inv,exp,led,acc')
         pg.click('[data-mn=print]'); pg.click('#mnPrint [data-s=p][data-i="0"]'); pg.click('#mnPrint [data-s=make]'); pg.wait_for_selector('#mnPrint [data-s=mail]')
         check('Print for accountant makes one PDF to print, email or download', ev(pg, "['print','mail','dl'].every(k=>document.querySelector('#mnPrint [data-s='+k+']'))"))
-        for k in ['inv', 'exp', 'rec']: pg.set_checked('#mnPrint [data-part=' + k + ']', False)
+        for k in ['sum', 'inv', 'exp', 'rec']: pg.set_checked('#mnPrint [data-part=' + k + ']', False)
         check('nothing ticked means nothing to make', pg.is_disabled('#mnPrint [data-s=make]'))
         pg.set_checked('#mnPrint [data-part=exp]', True); pg.click('#mnPrint [data-s=make]'); pg.wait_for_selector('#mnPrint [data-s=mail]')
         check('one tick on its own makes a PDF', ev(pg, "!!document.querySelector('#mnPrint [data-s=mail]')"))
