@@ -89,7 +89,7 @@ const ZB = (() => {
     }
     const data = { app: 'omb-gas', version: 2, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, expenses, photoIndex };
     files[DATA] = enc(JSON.stringify(data));
-    files['READ ME.txt'] = enc('OMB Gas Service backup, ' + todayISO() + '\r\n\r\nCustomers\\<name>\\ has each customer\'s certificates, invoices and photos.\r\n"' + DATA + '" and the "_app data" folder are what the app uses to restore. Leave them where they are.\r\nTo restore: OMB Gas Service > Settings > Restore from a backup, and choose this file.\r\nThis file holds customer details. Keep it somewhere private. Bank details are not included.\r\n');
+    files['READ ME.txt'] = enc('OMB Gas Service backup, ' + todayISO() + '\r\n\r\nCustomers\\<name>\\ has each customer\'s certificates, invoices and photos.\r\n"' + DATA + '" and the "_app data" folder are what the app uses to restore. Leave them where they are.\r\nTo restore: OMB Gas Service > Settings > Backup > Restore from a backup, and choose this file.\r\nThis file holds customer details. Keep it somewhere private. Bank details are not included.\r\n');
     return F.zipSync(files);
   }
   async function lock(zip, pw) {

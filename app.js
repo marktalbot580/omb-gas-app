@@ -743,8 +743,8 @@ function trialBanner() {
   if (CLOUD.locked()) return `<div class="notice err">Your subscription has ended. You can still view, download and export your records, but not create or change them.<div style="height:8px"></div><button class="btn gold block" data-act="billing">Subscribe to continue</button></div>`;
   if (a.trial && a.days <= 2) return `<div class="notice err">${a.days === 0 ? 'Your free trial ends today.' : 'Only ' + a.days + ' day' + (a.days === 1 ? '' : 's') + ' left on your free trial.'} After that you can view and export your records but not create or change them, and the Tools switch off.<div style="height:8px"></div><button class="btn gold block" data-act="billing">Subscribe now</button></div>`;
   if (a.paid && a.graceDays > 0 && a.graceDays <= 2) return `<div class="notice err">Your subscription has not renewed. ${a.graceDays === 1 ? 'Only 1 day' : a.graceDays + ' days'} left before the app goes read-only. Check your card in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a>.</div>`;
-  if (a.trial && a.days <= 5) return `<div class="notice">Your free trial ends in ${a.days} day${a.days === 1 ? '' : 's'}. <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Subscribe in Settings</a> to keep going.</div>`;
-  if (a.pastDue) return `<div class="notice err">Your last payment failed. Update your card in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a>.</div>`;
+  if (a.trial && a.days <= 5) return `<div class="notice">Your free trial ends in ${a.days} day${a.days === 1 ? '' : 's'}. <a href="#" data-nav="settings" data-sp="account" style="color:inherit;font-weight:700">Subscribe in Settings</a> to keep going.</div>`;
+  if (a.pastDue) return `<div class="notice err">Your last payment failed. Update your card in <a href="#" data-nav="settings" data-sp="account" style="color:inherit;font-weight:700">Settings</a>.</div>`;
   return '';
 }
 /* monthly backup reminder: dates are kept on this phone only (the backup file is saved from this phone too) */
@@ -926,7 +926,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v343';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v344';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1050,14 +1050,80 @@ function renderHelp(v) {
     <button class="btn block" data-act="feedback" style="margin-bottom:10px">Report a fault or send a suggestion</button>
     <button class="btn block ghost" data-act="helpBack">Back</button>`;
 }
+/* ---------- Settings: a menu, then one short page at a time. Every page is drawn and all but the open one hidden. ---------- */
+const SET_OLD = { money: 'invoices', app: 'account', invoicing: 'invoices', reminders: 'messages', tools: 'screen' };   // names of the old tabs
+const SET_DESC = {
+  business: 'Your name, address and numbers. Printed on every certificate, quote and invoice.',
+  logos: 'Your company logo, the Gas Safe logo, record numbers and the engineer’s details.',
+  services: 'The work you do. Anything you untick is hidden from the app.',
+  prices: 'What you charge, your price list, discounts and deposits.',
+  invoices: 'Numbering, payment terms, VAT, receipt types and the bank details customers pay into.',
+  quotes: 'What is included as standard, and your terms.',
+  calendar: 'Working days, time off, appointment length, and moving appointments in or out.',
+  messages: 'The wording of texts and emails to customers, and when they are offered.',
+  account: 'Your sign-in, subscription and app version.',
+  backup: 'Keep a safe copy of your customers and records.',
+  screen: 'Colours, maps, form filling, tools and saved defect wording.',
+  help: 'The guide, what has changed, and how to tell us something.'
+};
+function setMenu() {
+  const gas = doesGas(), oil = doesOil(), ac = settings.recAc !== 'off';
+  const missing = !settings.businessName || !settings.address ? 'Add your business name and address' : gas && !settings.gasSafeReg ? 'Gas Safe number missing' : oil && !settings.oftecReg ? 'OFTEC number missing' : '';
+  const logoGap = !settings.logo ? 'No logo yet' : !settings.engineerName ? 'Engineer name missing' : gas && !settings.gasSafeId ? 'Gas Safe ID card number missing' : '';
+  const items = (settings.qList || []).length, noPrices = !items && !numOf(settings.priceGas) && !numOf(settings.priceSvc);
+  const noBank = !String(settings.accNo || '').trim() || !String(settings.sortCode || '').trim();
+  const days = WD_NAMES.filter(([n]) => workDays().includes(n)).map(x => x[1]), run = days.length > 2 && WD_NAMES.findIndex(x => x[1] === days[days.length - 1]) - WD_NAMES.findIndex(x => x[1] === days[0]) === days.length - 1;
+  const hours = (settings.dayStart || '09:00') + (settings.dayEnd ? ' to ' + settings.dayEnd : ' start');
+  const a = CLOUD.on ? CLOUD.access() : null, sub = CLOUD.on ? CLOUD.sub() : null;
+  const plan = !a ? 'App version ' + APP_VERSION : !sub ? 'Subscription and app version' : a.comped ? 'Free pass' : a.paid ? (a.pastDue ? 'Last payment failed' : 'Subscribed') : a.trial ? `Free trial, ${a.days} day${a.days === 1 ? '' : 's'} left` : 'Not subscribed';
+  const last = bkGet().last;
+  const R = (k, t, s, warn, keys) => ({ k, t, s: warn || s, warn: !!warn, keys });
+  return [
+    ['Your business', [
+      R('business', 'Business details', [settings.businessName, settings.gasSafeReg ? 'Gas Safe ' + settings.gasSafeReg : ''].filter(Boolean).join(' · '), missing, 'name address phone telephone email gas safe register number oftec'),
+      R('logos', 'Logos and engineer', settings.engineerName, logoGap, 'logo background gas safe logo record number prefix engineer name id card'),
+      R('services', 'Services you offer', [gas && 'Gas', oil && 'Oil', ac && 'Air conditioning'].filter(Boolean).join(', '), '', 'gas oil air conditioning legionella work type hide records forms')
+    ]],
+    ['Money', [
+      R('prices', 'Prices', items ? items + ' item' + (items === 1 ? '' : 's') + ' in your price list' : 'Your charges and discounts', noPrices ? 'No prices yet' : '', 'price list prices charges service discount deposit mark-up boiler labour'),
+      R('invoices', 'Invoices and bank details', 'Next invoice ' + invNumberFor(settings.invNext), noBank ? 'Bank details missing' : '', 'bank sort code account number invoice number prefix payment terms days vat tax year footer receipt expense types'),
+      R('quotes', 'Quotes', 'What’s included and your terms', '', 'quote included standard terms')
+    ]],
+    ['Diary and customers', [
+      R('calendar', 'Calendar', !calOn() ? 'Turned off' : (run ? days[0] + ' to ' + days[days.length - 1] : days.join(', ')) + ' · ' + hours, '', 'calendar diary working days hours holiday time off bank holidays appointment length start postcode route plan my day other jobs import export'),
+      R('messages', 'Customer messages', 'Reminders, chasing, on my way', '', 'reminder wording overdue invoice quote chase on my way text appointment email gmail outlook message')
+    ]],
+    ['App', [
+      R('account', 'Account and subscription', plan, a && a.pastDue ? 'Last payment failed' : '', 'account sign in log out subscription billing card sync update version install sample data security admin'),
+      R('backup', 'Backup', last ? 'Last backup ' + ukDate(last) : '', last ? '' : 'Never backed up', 'backup restore export import customers invoices spreadsheet zip'),
+      R('screen', 'Screen and forms', 'Appearance, maps, tools, defect wording', '', 'dark light theme colours maps navigation waze appliance details automatically time jobs tools calculator defect wording')
+    ]],
+    ['Help', [R('help', 'Help, what’s new, feedback', 'Guide and tour', '', 'help guide news tour feedback support')]]
+  ];
+}
+function setMenuHtml() {
+  return `<h1>Settings</h1>
+    <input id="setSearch" type="search" placeholder="Search settings, e.g. bank, logo, VAT" autocomplete="off" aria-label="Search settings">
+    ${setMenu().map(([g, rows]) => `<div class="setg"><h3>${g}</h3><div class="box">${rows.map(r => `<button type="button" class="setr" data-act="sTab" data-t="${r.k}" data-keys="${esc((r.t + ' ' + r.keys).toLowerCase())}"><span><b>${r.t}</b><span class="${r.warn ? 'warn' : ''}">${esc(r.s || '')}</span></span><i>›</i></button>`).join('')}</div></div>`).join('')}
+    <p class="muted" id="setNone" hidden>No setting matches that. Try another word.</p>`;
+}
+function setFilter(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
+  document.querySelectorAll('#view .setg').forEach(g => {
+    let shown = false;
+    g.querySelectorAll('.setr').forEach(r => { const ok = words.every(w => r.dataset.keys.includes(w)); r.style.display = ok ? '' : 'none'; shown = shown || ok; });
+    g.style.display = shown ? '' : 'none'; any = any || shown;
+  });
+  const n = document.getElementById('setNone'); if (n) n.hidden = any;
+}
 function renderSettings(v) {
-  { const old = { invoicing: 'money', quotes: 'money', reminders: 'messages', tools: 'app' }; if (old[ui.sTab]) ui.sTab = old[ui.sTab]; }
+  const cur = ui.sTab = SET_OLD[ui.sTab] || (SET_DESC[ui.sTab] ? ui.sTab : '');
+  const pg = k => `<div data-stab="${k}" ${cur === k ? '' : 'hidden'}>`;
   const f = (k, l, o = {}) => `<label class="f"><span>${l}</span>${o.area ? `<textarea data-s="${k}" rows="3">${esc(settings[k])}</textarea>` : `<input data-s="${k}" value="${esc(k === 'sortCode' ? fmtSort(settings[k]) : settings[k])}" ${o.type ? `type="${o.type}"` : ''} ${o.mode ? `inputmode="${o.mode}"` : ''} autocomplete="off" ${o.maxlen ? `maxlength="${o.maxlen}"` : ''} ${o.cap ? `autocapitalize="${o.cap}"` : ''}>`}${o.hint ? `<small>${o.hint}</small>` : ''}</label>`;
+  const row = cur && setMenu().flatMap(g => g[1]).find(r => r.k === cur);
   v.innerHTML = `
-    <h1>Settings</h1>
-    <div class="sethelp"><button class="btn" data-act="help">Help guide</button><button class="btn" data-act="news">What’s new</button><button class="btn" data-act="tour">Show the tour</button><button class="btn" data-act="feedback">Feedback</button></div>
-    <div class="stabs grid five">${[['business', 'Business'], ['money', 'Money'], ['messages', 'Messages'], ['calendar', 'Calendar'], ['app', 'App &amp; account']].map(([k, l]) => `<button type="button" class="${(ui.sTab || 'business') === k ? 'on' : ''}" data-act="sTab" data-t="${k}">${l}</button>`).join('')}</div>
-    <div data-stab="business" ${(ui.sTab || 'business') === 'business' ? '' : 'hidden'}>
+    ${cur ? `<h1>${row.t}</h1><p class="setdesc">${SET_DESC[cur]}</p>` : setMenuHtml()}
+    ${pg('business')}
     <h2>Business (printed on every certificate)</h2>
     <div class="card">
       ${f('businessName', 'Business name')}
@@ -1067,6 +1133,8 @@ function renderSettings(v) {
       ${workType() === 'ac' ? '' : f('gasSafeReg', 'Gas Safe Register number')}
       ${!doesOil() ? '' : f('oftecReg', 'OFTEC registration number')}
     </div>
+    </div>
+    ${pg('logos')}
     <h2>Logo and record numbers</h2>
     <div class="card">
       <div style="text-align:center;margin-bottom:12px"><img src="${settings.logo || placeholderLogo(settings.businessName)}" alt="Company logo" style="height:110px;width:110px;border-radius:10px;${settings.logo && settings.logoBg !== 'clear' ? (settings.logoBg === 'black' ? 'background:#000' : 'background:#fff') : ''}"></div>
@@ -1087,6 +1155,8 @@ function renderSettings(v) {
       ${f('engineerName', 'Engineer name')}
       ${workType() === 'ac' ? '' : f('gasSafeId', 'Gas Safe ID card number')}
     </div>
+    </div>
+    ${pg('services')}
     <h2>Services you offer</h2>
     <div class="card">
       <div class="f"><span>What work do you do? Tick all that apply</span>${[['gas', 'Gas', doesGas()], ['oil', 'Oil', doesOil()], ['ac', 'Air conditioning', settings.recAc !== 'off']].map(([k, l, on]) => `<label class="wt"><input type="checkbox" data-wt="${k}" ${on ? 'checked' : ''}><b>${l}</b></label>`).join('')}<small class="muted">Only the forms and tools for your work are shown. Records you have already made stay in your list.</small></div>
@@ -1094,13 +1164,32 @@ function renderSettings(v) {
       <small class="muted">Hidden types leave the home screen and the “Forms for this visit” list. Records you have already made stay in your list. Turn one back on any time.</small>
     </div>
     </div>
-    <div data-stab="money" ${(ui.sTab || 'business') === 'money' ? '' : 'hidden'}>
+    ${pg('prices')}
     <h2>Price list</h2>
     <div class="card">
       <div class="f"><span>Your prices</span>
         <p class="small muted" style="margin:0 0 8px">${(settings.qList || []).length ? (settings.qList.length + ' items.') : 'Not set up yet.'} Boilers, flue kits, copper, fittings, thermostats and labour, each with your cost and mark-up. Quotes and invoices both pick from it. Your cost and profit are only ever shown to you.</p>
         <button type="button" class="btn block" data-act="pricesOpen">Open price list</button></div>
     </div>
+    <h2>Prices (used on invoices)</h2>
+    <div class="card">
+      ${f('priceGas', 'Gas safety record (£)', { mode: 'decimal' })}
+      ${f('priceSvc', 'Boiler service (£)', { mode: 'decimal' })}
+      ${f('priceLeg', 'Legionella risk assessment (£)', { mode: 'decimal' })}
+      ${f('priceAc', 'Air conditioning commissioning (£)', { mode: 'decimal' })}
+      ${!doesOil() ? '' : f('priceOil', 'Oil boiler service (£)', { mode: 'decimal' }) + f('priceTank', 'Oil tank check (£)', { mode: 'decimal' }) + f('priceOilInst', 'Oil installation completion (£)', { mode: 'decimal' }) + f('priceOilLord', 'Landlord oil check (£)', { mode: 'decimal' })}
+    </div>
+    <h2>Combined service discount</h2>
+    <div class="card">
+      <div class="f"><span>Discount type</span><div class="seg">
+        <button type="button" class="${settings.discType !== '%' ? 'on' : ''}" data-act="discType" data-t="£">£ off the total</button>
+        <button type="button" class="${settings.discType === '%' ? 'on' : ''}" data-act="discType" data-t="%">% off the total</button></div></div>
+      ${f('depPct', 'Deposit on new quotes (%)', { mode: 'decimal', hint: 'For example 50 for half up front. Leave blank for none. You can change it on each quote.' })}
+      ${f('discValue', settings.discType === '%' ? 'Discount (%)' : 'Discount (£)', { mode: 'decimal', hint: 'Taken off automatically when two or three services are done on the same visit. You can still change it on each invoice.' })}
+      <p class="small muted" style="margin:0">${(() => { const a = numOf(settings.priceGas), b = numOf(settings.priceSvc), c = numOf(settings.priceLeg), all = a + b + c; if (!all) return 'Set the prices above to see an example.'; const d = x => Math.min(settings.discType === '%' ? r2(x * numOf(settings.discValue) / 100) : numOf(settings.discValue), x); return `Example – all three services: ${money(all)} − ${money(d(all))} = <b style="color:var(--txt)">${money(all - d(all))}</b>`; })()}</p>
+    </div>
+    </div>
+    ${pg('invoices')}
     <h2>Invoice numbering and terms</h2>
     <div class="card">
       ${f('invPrefix', 'Invoice number prefix', { cap: 'characters', hint: 'For example INV-. Leave blank for numbers only.' })}
@@ -1124,30 +1213,51 @@ function renderSettings(v) {
       ${f('sortCode', 'Sort code', { mode: 'numeric', maxlen: 8, hint: 'Six digits, for example 20-01-09' })}
       ${f('accNo', 'Account number', { mode: 'numeric' })}
     </div>
-    <h2>Prices (used on invoices)</h2>
-    <div class="card">
-      ${f('priceGas', 'Gas safety record (£)', { mode: 'decimal' })}
-      ${f('priceSvc', 'Boiler service (£)', { mode: 'decimal' })}
-      ${f('priceLeg', 'Legionella risk assessment (£)', { mode: 'decimal' })}
-      ${f('priceAc', 'Air conditioning commissioning (£)', { mode: 'decimal' })}
-      ${!doesOil() ? '' : f('priceOil', 'Oil boiler service (£)', { mode: 'decimal' }) + f('priceTank', 'Oil tank check (£)', { mode: 'decimal' }) + f('priceOilInst', 'Oil installation completion (£)', { mode: 'decimal' }) + f('priceOilLord', 'Landlord oil check (£)', { mode: 'decimal' })}
     </div>
-    <h2>Combined service discount</h2>
-    <div class="card">
-      <div class="f"><span>Discount type</span><div class="seg">
-        <button type="button" class="${settings.discType !== '%' ? 'on' : ''}" data-act="discType" data-t="£">£ off the total</button>
-        <button type="button" class="${settings.discType === '%' ? 'on' : ''}" data-act="discType" data-t="%">% off the total</button></div></div>
-      ${f('depPct', 'Deposit on new quotes (%)', { mode: 'decimal', hint: 'For example 50 for half up front. Leave blank for none. You can change it on each quote.' })}
-      ${f('discValue', settings.discType === '%' ? 'Discount (%)' : 'Discount (£)', { mode: 'decimal', hint: 'Taken off automatically when two or three services are done on the same visit. You can still change it on each invoice.' })}
-      <p class="small muted" style="margin:0">${(() => { const a = numOf(settings.priceGas), b = numOf(settings.priceSvc), c = numOf(settings.priceLeg), all = a + b + c; if (!all) return 'Set the prices above to see an example.'; const d = x => Math.min(settings.discType === '%' ? r2(x * numOf(settings.discValue) / 100) : numOf(settings.discValue), x); return `Example – all three services: ${money(all)} − ${money(d(all))} = <b style="color:var(--txt)">${money(all - d(all))}</b>`; })()}</p>
-    </div>
+    ${pg('quotes')}
     <h2>Quotes</h2>
     <div class="card">
       ${f('quoteIncluded', 'What is included as standard (one item per line)', { area: 1 })}
       ${f('quoteTerms', 'Terms shown on the quote (one per line)', { area: 1 })}
     </div>
     </div>
-    <div data-stab="messages" ${(ui.sTab || 'business') === 'messages' ? '' : 'hidden'}>
+    ${pg('calendar')}
+    <h2>Calendar</h2>
+    <div class="card">
+      <label class="f"><span>Use the calendar</span><select data-s="calOn"><option value="on" ${calOn() ? 'selected' : ''}>On</option><option value="off" ${calOn() ? '' : 'selected'}>Off</option></select><small>Turn it off if you do not book jobs in the app. The calendar, the Schedule in button and the appointment lists disappear. Any appointments you have saved are kept.</small></label>
+    </div>
+    ${calOn() ? `<div class="card">
+      <label class="f"><span>Show the calendar on the home screen</span><select data-s="calHome"><option value="on" ${settings.calHome === 'off' ? '' : 'selected'}>Yes</option><option value="off" ${settings.calHome === 'off' ? 'selected' : ''}>No</option></select><small>Shows today’s appointments under your service buttons. The month and week views are on the Calendar tab.</small></label>
+      <label class="f"><span>Use my phone's location for the drive time</span><select data-s="gpsDrive"><option value="on" ${settings.gpsDrive === 'off' ? '' : 'selected'}>Yes</option><option value="off" ${settings.gpsDrive === 'off' ? 'selected' : ''}>No</option></select><small>The next job shows how long it takes to drive there from where you are. Your location is used for that one lookup and is not saved. Turn this off to measure from your last job or business address instead.</small></label>
+      <label class="f"><span>Plan my day order</span><select data-s="planOrder"><option value="near" ${settings.planOrder === 'far' ? '' : 'selected'}>Closest first, furthest last</option><option value="far" ${settings.planOrder === 'far' ? 'selected' : ''}>Furthest first, closest last</option></select><small>Which jobs Plan my day puts at the start of the day. Furthest first gets the long drive out of the way and finishes near home.</small></label>
+      <div class="f"><span>Start the day's route from (postcode)</span><input data-s="routeStart" type="text" placeholder="Usually your home or yard postcode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(settings.routeStart || '')}"><button type="button" class="btn ghost" data-act="routeStartCopy" style="margin-top:8px">Copy the postcode from my business address</button><small>Tomorrow's route measures the drive to your first job from here, and says when to leave. Leave it empty to use the postcode of your business address${(typeof pcOf === 'function' && pcOf(settings.address)) ? ' (' + esc(pcOf(settings.address)) + ')' : ''}.</small></div>
+      <label class="f"><span>Calendar opens on</span><select data-s="calView">${[['today', 'Today (daily)'], ['week', 'This week'], ['month', 'This month']].map(([k, l]) => `<option value="${k}" ${(settings.calView || 'today') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><small>The view you see first when you tap Calendar. You can still switch between Today, Week and Month.</small></label>
+      <label class="f"><span>Usual appointment length</span><select data-s="calMins">${[['30', '30 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours']].map(([m, l]) => `<option value="${m}" ${String(settings.calMins || '60') === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button class="btn block" data-act="calOpen">Open the calendar</button>
+    </div>
+    ${diarySettingsHtml()}
+    <h2>Other jobs</h2>
+    <div class="card">
+      <p class="small muted" style="margin-top:0">Jobs you can pick when you choose “Other job” on an appointment.</p>
+      ${calJobs().map((j, i) => `<div class="row sp" style="margin-bottom:8px;gap:8px"><span class="t" style="flex:1">${esc(j)}</span><button type="button" class="btn ghost" data-act="calJobRm" data-i="${i}" style="min-height:40px;padding:6px 14px">Remove</button></div>`).join('') || '<p class="small muted">No saved jobs yet.</p>'}
+      <label class="f" style="margin-top:10px"><span>Add a job</span><input id="calJobNew" placeholder="For example: boiler install" autocomplete="off"></label>
+      <button class="btn block" data-act="calJobAdd">Add to the list</button>
+    </div>
+    <h2>Import</h2>
+    <div class="card">
+      <p class="small muted" style="margin-top:0">Bring in appointments from Google Calendar, Apple Calendar or Outlook. Export your calendar as an <b>.ics</b> file there, then choose it here. Past appointments are skipped, and anything already in your calendar is not added twice.</p>
+      <label class="btn block" style="text-align:center">Choose a calendar file (.ics)<input id="calImpFile" type="file" accept=".ics,text/calendar" hidden></label>
+      ${calImpHtml()}
+    </div>
+    <h2>Export</h2>
+    <div class="card">
+      <p class="small muted" style="margin-top:0">Your appointments are kept on this phone (${bookings.length} so far). Export them to add to Google Calendar, Apple Calendar or Outlook.</p>
+      <button class="btn block" data-act="calExport">Export to a calendar (.ics)</button>
+      <div style="height:8px"></div>
+      <button class="btn block" data-act="calExportCsv">Export as a spreadsheet</button>
+    </div>` : ''}
+    </div>
+    ${pg('messages')}
     <h2>Annual check reminders</h2>
     <div class="card">
       <label class="f"><span>Message wording</span><textarea data-s="remText" rows="4">${esc(settings.remText || REM_DEFAULT)}</textarea><small>Used for the Text, WhatsApp and Email buttons on the Annual checks due screen. {name}, {business}, {what}, {address} and {date} are filled in for you.</small></label>
@@ -1180,50 +1290,12 @@ function renderSettings(v) {
       <label class="f"><span>Message wording</span><textarea data-s="calRemText" rows="4">${esc(settings.calRemText || CALREM_DEFAULT)}</textarea><small>{name} {time} {job} {address} {business} are filled in for you.</small></label>
       <button class="btn block ghost" data-act="calRemReset">Put the original wording back</button>
     </div>
-    <h2>Saved defect wording</h2>
-    <div class="card">${CF.settingsHtml()}</div>
     <h2>Sending emails</h2>
     <div class="card">
       <label class="f"><span>Send emails with</span><select data-s="mailApp"><option value="" ${!settings.mailApp ? 'selected' : ''}>Automatic</option><option value="gmail" ${settings.mailApp === 'gmail' ? 'selected' : ''}>Gmail</option><option value="outlook" ${settings.mailApp === 'outlook' ? 'selected' : ''}>Outlook</option><option value="default" ${settings.mailApp === 'default' ? 'selected' : ''}>Mail program on this device</option></select><small>Automatic uses your phone's share sheet, and a Chromebook or laptop asks each time. Gmail and Outlook open on the web with the customer's address, subject and message filled in; attach the PDF from your Downloads folder.</small></label>
     </div>
     </div>
-    <div data-stab="calendar" ${(ui.sTab || 'business') === 'calendar' ? '' : 'hidden'}>
-    <h2>Calendar</h2>
-    <div class="card">
-      <label class="f"><span>Use the calendar</span><select data-s="calOn"><option value="on" ${calOn() ? 'selected' : ''}>On</option><option value="off" ${calOn() ? '' : 'selected'}>Off</option></select><small>Turn it off if you do not book jobs in the app. The calendar, the Schedule in button and the appointment lists disappear. Any appointments you have saved are kept.</small></label>
-    </div>
-    ${calOn() ? `<div class="card">
-      <label class="f"><span>Show the calendar on the home screen</span><select data-s="calHome"><option value="on" ${settings.calHome === 'off' ? '' : 'selected'}>Yes</option><option value="off" ${settings.calHome === 'off' ? 'selected' : ''}>No</option></select><small>Shows today’s appointments under your service buttons. The month and week views are on the Calendar tab.</small></label>
-      <label class="f"><span>Use my phone's location for the drive time</span><select data-s="gpsDrive"><option value="on" ${settings.gpsDrive === 'off' ? '' : 'selected'}>Yes</option><option value="off" ${settings.gpsDrive === 'off' ? 'selected' : ''}>No</option></select><small>The next job shows how long it takes to drive there from where you are. Your location is used for that one lookup and is not saved. Turn this off to measure from your last job or business address instead.</small></label>
-      <label class="f"><span>Day starts at</span><input data-s="dayStart" type="time" value="${esc(settings.dayStart || '09:00')}"><small>Plan my day gives the first job this start time.</small></label>
-      <label class="f"><span>Plan my day order</span><select data-s="planOrder"><option value="near" ${settings.planOrder === 'far' ? '' : 'selected'}>Closest first, furthest last</option><option value="far" ${settings.planOrder === 'far' ? 'selected' : ''}>Furthest first, closest last</option></select><small>Which jobs Plan my day puts at the start of the day. Furthest first gets the long drive out of the way and finishes near home.</small></label>
-      <div class="f"><span>Start the day's route from (postcode)</span><input data-s="routeStart" type="text" placeholder="Usually your home or yard postcode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(settings.routeStart || '')}"><button type="button" class="btn ghost" data-act="routeStartCopy" style="margin-top:8px">Copy the postcode from my business address</button><small>Tomorrow's route measures the drive to your first job from here, and says when to leave. Leave it empty to use the postcode of your business address${(typeof pcOf === 'function' && pcOf(settings.address)) ? ' (' + esc(pcOf(settings.address)) + ')' : ''}.</small></div>
-      <label class="f"><span>Calendar opens on</span><select data-s="calView">${[['today', 'Today (daily)'], ['week', 'This week'], ['month', 'This month']].map(([k, l]) => `<option value="${k}" ${(settings.calView || 'today') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><small>The view you see first when you tap Calendar. You can still switch between Today, Week and Month.</small></label>
-      <label class="f"><span>Usual appointment length</span><select data-s="calMins">${[['30', '30 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours']].map(([m, l]) => `<option value="${m}" ${String(settings.calMins || '60') === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <button class="btn block" data-act="calOpen">Open the calendar</button>
-    </div>
-    <h2>Other jobs</h2>
-    <div class="card">
-      <p class="small muted" style="margin-top:0">Jobs you can pick when you choose “Other job” on an appointment.</p>
-      ${calJobs().map((j, i) => `<div class="row sp" style="margin-bottom:8px;gap:8px"><span class="t" style="flex:1">${esc(j)}</span><button type="button" class="btn ghost" data-act="calJobRm" data-i="${i}" style="min-height:40px;padding:6px 14px">Remove</button></div>`).join('') || '<p class="small muted">No saved jobs yet.</p>'}
-      <label class="f" style="margin-top:10px"><span>Add a job</span><input id="calJobNew" placeholder="For example: boiler install" autocomplete="off"></label>
-      <button class="btn block" data-act="calJobAdd">Add to the list</button>
-    </div>
-    <h2>Import</h2>
-    <div class="card">
-      <p class="small muted" style="margin-top:0">Bring in appointments from Google Calendar, Apple Calendar or Outlook. Export your calendar as an <b>.ics</b> file there, then choose it here. Past appointments are skipped, and anything already in your calendar is not added twice.</p>
-      <label class="btn block" style="text-align:center">Choose a calendar file (.ics)<input id="calImpFile" type="file" accept=".ics,text/calendar" hidden></label>
-      ${calImpHtml()}
-    </div>
-    <h2>Export</h2>
-    <div class="card">
-      <p class="small muted" style="margin-top:0">Your appointments are kept on this phone (${bookings.length} so far). Export them to add to Google Calendar, Apple Calendar or Outlook.</p>
-      <button class="btn block" data-act="calExport">Export to a calendar (.ics)</button>
-      <div style="height:8px"></div>
-      <button class="btn block" data-act="calExportCsv">Export as a spreadsheet</button>
-    </div>` : ''}
-    </div>
-    <div data-stab="app" ${(ui.sTab || 'business') === 'app' ? '' : 'hidden'}>
+    ${pg('account')}
     ${CLOUD.on ? accountCard() : ''}
     ${installCard(true)}
     <h2>App version</h2>
@@ -1233,6 +1305,32 @@ function renderSettings(v) {
       <p class="small" id="updMsg" style="margin:8px 0 0;font-weight:600"></p>
       <p class="small muted" style="margin-bottom:0">Clears the saved copy of the app and reloads the newest version. Your records, customers and photos are not touched.</p>
     </div>
+    <h2>Sample data</h2>
+    <div class="card">
+      <p class="small muted" style="margin-top:0">${SAMPLE.has() ? 'Sample customers and example forms are on this phone, marked “Sample”. Open them to see how the forms and PDFs look.' : 'Adds two made-up customers and an example of every form so you can see how they look.'}</p>
+      ${SAMPLE.has() ? '<button class="btn block" data-act="sampleOff">Remove sample data</button>' : '<button class="btn block" data-act="sampleOn">Add sample data</button>'}
+    </div>
+    </div>
+    ${pg('backup')}
+    <h2>Backup</h2>
+    <div class="card">
+      <p class="small muted" style="margin-top:0">Customers and records are stored on this phone. Keep a copy somewhere safe. The app reminds you once a month. A backup holds your customers' details, so keep it somewhere private. You can add a password to it. Bank details are never included.</p>
+      <p class="small" style="margin:0 0 10px">Last full backup: <b>${bkGet().last ? ukDate(bkGet().last) : 'none yet'}</b></p>
+      ${(() => { if (OMBSTORE.has('omb_records')) return `<p class="small" style="margin:0 0 10px">Your records are kept in this device’s database: <b>${(OMBSTORE.bytes() / 1048576).toFixed(1)} MB</b> so far. There is room for many thousands of jobs.</p>`; const u = storageUsed(); return `<p class="small" style="margin:0 0 10px">Space used on this device: <b style="${u >= 70 ? 'color:var(--warn)' : ''}">${u}%</b>${u >= 70 ? '. It is getting full. Back up now, then tell support at support@ombgas.com so we can help before it fills.' : ''}</p>`; })()}
+      <button class="btn block" data-act="expCust">Export customers (spreadsheet)</button>
+      <div style="height:8px"></div>
+      <button class="btn block" data-act="impOpen">Import customers from a spreadsheet</button>
+      <div style="height:8px"></div>
+      <button class="btn block" data-act="expInv">Export invoices (spreadsheet)</button>
+      <div style="height:8px"></div>
+      <button class="btn block" data-act="expAll">Back up everything</button>
+      <div style="height:8px"></div>
+      <button class="btn block" data-act="expZip">Back up as folders (zip, with photos and PDFs)</button>
+      <div style="height:8px"></div>
+      <label class="btn block ghost" style="text-align:center">Restore from a backup<input id="restoreFile" type="file" accept=".json,.zip,.ombzip,application/json,application/zip" hidden></label>
+    </div>
+    </div>
+    ${pg('screen')}
     <h2>Appearance</h2>
     <div class="card">
       <label class="f"><span>Time my jobs</span><select data-s="timeTrack"><option value="on" ${settings.timeTrack === 'off' ? '' : 'selected'}>On</option><option value="off" ${settings.timeTrack === 'off' ? 'selected' : ''}>Off</option></select><small>The clock starts when you tap Arrived or open the day's forms, and stops when the customer signs. You can change the times. Your location is not used.</small></label>
@@ -1252,27 +1350,15 @@ function renderSettings(v) {
       ${[['toolGas', 'Gas rate calculator'], ['toolPipe', 'Gas pipe sizing'], ['toolIv', 'Tightness test volume'], ['toolHeat', 'Heat loss and radiator sizing'], ...(typeof OT_TOOLS !== 'undefined' && doesOil() ? OT_TOOLS.map(([k, l]) => ['tool' + k[0].toUpperCase() + k.slice(1), l]) : [])].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
       <small class="muted">Hidden tools disappear from the Tools list. Hide all three and the Tools button leaves the home screen.</small>
     </div>
-    <h2>Backup</h2>
-    <div class="card">
-      <p class="small muted" style="margin-top:0">Customers and records are stored on this phone. Keep a copy somewhere safe. The app reminds you once a month. A backup holds your customers' details, so keep it somewhere private. You can add a password to it. Bank details are never included.</p>
-      <p class="small" style="margin:0 0 10px">Last full backup: <b>${bkGet().last ? ukDate(bkGet().last) : 'none yet'}</b></p>
-      ${(() => { if (OMBSTORE.has('omb_records')) return `<p class="small" style="margin:0 0 10px">Your records are kept in this device’s database: <b>${(OMBSTORE.bytes() / 1048576).toFixed(1)} MB</b> so far. There is room for many thousands of jobs.</p>`; const u = storageUsed(); return `<p class="small" style="margin:0 0 10px">Space used on this device: <b style="${u >= 70 ? 'color:var(--warn)' : ''}">${u}%</b>${u >= 70 ? '. It is getting full. Back up now, then tell support at support@ombgas.com so we can help before it fills.' : ''}</p>`; })()}
-      <button class="btn block" data-act="expCust">Export customers (spreadsheet)</button>
-      <div style="height:8px"></div>
-      <button class="btn block" data-act="impOpen">Import customers from a spreadsheet</button>
-      <div style="height:8px"></div>
-      <button class="btn block" data-act="expInv">Export invoices (spreadsheet)</button>
-      <div style="height:8px"></div>
-      <button class="btn block" data-act="expAll">Back up everything</button>
-      <div style="height:8px"></div>
-      <button class="btn block" data-act="expZip">Back up as folders (zip, with photos and PDFs)</button>
-      <div style="height:8px"></div>
-      <label class="btn block ghost" style="text-align:center">Restore from a backup<input id="restoreFile" type="file" accept=".json,.zip,.ombzip,application/json,application/zip" hidden></label>
+    <h2>Saved defect wording</h2>
+    <div class="card">${CF.settingsHtml()}</div>
     </div>
-    <h2>Sample data</h2>
+    ${pg('help')}
     <div class="card">
-      <p class="small muted" style="margin-top:0">${SAMPLE.has() ? 'Sample customers and example forms are on this phone, marked “Sample”. Open them to see how the forms and PDFs look.' : 'Adds two made-up customers and an example of every form so you can see how they look.'}</p>
-      ${SAMPLE.has() ? '<button class="btn block" data-act="sampleOff">Remove sample data</button>' : '<button class="btn block" data-act="sampleOn">Add sample data</button>'}
+      <button class="btn block" data-act="help">Help guide</button><div style="height:8px"></div>
+      <button class="btn block" data-act="news">What’s new</button><div style="height:8px"></div>
+      <button class="btn block" data-act="tour">Show the tour</button><div style="height:8px"></div>
+      <button class="btn block" data-act="feedback">Send feedback</button>
     </div>
     </div>
 `;
@@ -2081,7 +2167,7 @@ async function qExport() {
     if (!(settings.qList && settings.qList.length)) QUO.parseItems(settings.qItemsText).forEach(x => items.push({ type: 'Other', make: '', name: x.name, kind: '', kw: '', warranty: '', cost: '', price: x.price }));
     const ws = X.utils.aoa_to_sheet(QUO.rowsFromItems(items));
     ws['!cols'] = [{ wch: 22 }, { wch: 16 }, { wch: 46 }, { wch: 13 }, { wch: 6 }, { wch: 10 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 14 }];
-    const help = X.utils.aoa_to_sheet([['How to use this price list'], ['1. On the Price list sheet, fill in My cost (what you pay) and Mark-up %. The app works out the sale price (before VAT). Only type a Sale price if you want a fixed price instead.'], ['2. Category: Boiler, Flue, Labour, Copper & pipe, Fittings, Controls & thermostats and so on, or make up your own. Boiler type: Combination, System or Heat only.'], ['3. Add your own rows at the bottom. Delete any you do not use.'], ['4. Save the file, then in the app go to Settings, Money, Price list, Import price list.'], ['Your cost prices are only ever shown to you. They never appear on a customer quote.']]);
+    const help = X.utils.aoa_to_sheet([['How to use this price list'], ['1. On the Price list sheet, fill in My cost (what you pay) and Mark-up %. The app works out the sale price (before VAT). Only type a Sale price if you want a fixed price instead.'], ['2. Category: Boiler, Flue, Labour, Copper & pipe, Fittings, Controls & thermostats and so on, or make up your own. Boiler type: Combination, System or Heat only.'], ['3. Add your own rows at the bottom. Delete any you do not use.'], ['4. Save the file, then in the app go to Settings, Prices, Price list, Import price list.'], ['Your cost prices are only ever shown to you. They never appear on a customer quote.']]);
     help['!cols'] = [{ wch: 110 }];
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Price list'); X.utils.book_append_sheet(wb, help, 'How to use');
     const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -2779,8 +2865,8 @@ function renderInvEdit(v) {
     ${methodSeg(i)}
     ${i.paid ? `<button type="button" class="btn gold block" data-act="invReceipt" style="margin:0 0 12px">Send receipt (paid with thanks)</button>` : ''}
     <button class="btn ghost block" data-act="invBack" style="margin:0 0 12px">${ui.invFrom === 'visit' ? 'Back to the visit' : ui.invFrom === 'dash' ? 'Back to the dashboard' : 'Back to invoices'}</button>
-    ${numOf(i.vatRate) > 0 && !String(i.vatNumber || '').trim() ? `<div class="notice">No VAT number on this invoice. Add it in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a> or type it in the VAT box below.</div>` : ''}
-    ${blankPrice ? `<div class="notice">A line has no price. Type it below, or set standard prices in <a href="#" data-nav="settings" style="color:inherit;font-weight:700">Settings</a>.</div>` : ''}
+    ${numOf(i.vatRate) > 0 && !String(i.vatNumber || '').trim() ? `<div class="notice">No VAT number on this invoice. Add it in <a href="#" data-nav="settings" data-sp="invoices" style="color:inherit;font-weight:700">Settings</a> or type it in the VAT box below.</div>` : ''}
+    ${blankPrice ? `<div class="notice">A line has no price. Type it below, or set standard prices in <a href="#" data-nav="settings" data-sp="prices" style="color:inherit;font-weight:700">Settings</a>.</div>` : ''}
     <h2>Customer</h2>
     <div class="card">
       ${inf('customer.name', 'Client name', { ph: customers.length ? 'Start typing a name to pick a saved customer' : '' })}
@@ -3048,10 +3134,10 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#setBtn')) {
     if (document.getElementById('gate')) return;
     if (ui.view === 'form' && ui.rec) { const was = ui.rec.status; exitForm(); if (was === 'draft') toast('Saved as a draft'); }
-    ui.view = 'settings'; ui.search = ''; render(); return;
+    ui.view = 'settings'; ui.sTab = ''; ui.search = ''; render(); return;
   }
   const nav = e.target.closest('[data-nav]');
-  if (nav) { e.preventDefault(); ui.view = nav.dataset.nav; ui.search = ''; render(); return; }
+  if (nav) { e.preventDefault(); ui.view = nav.dataset.nav; if (ui.view === 'settings') ui.sTab = nav.dataset.sp || ''; ui.search = ''; render(); window.scrollTo(0, 0); return; }
   const kv = e.target.closest('button[data-k][data-v]');
   if (kv) {
     if (CLOUD.locked()) { lockedMsg(); return; }
@@ -3470,6 +3556,7 @@ document.addEventListener('input', e => {
   if (t.id === 'fbText') { ui.fb = ui.fb || { kind: 'fault', text: '' }; ui.fb.text = t.value; return; }
   if (t.id === 'pModelSearch') { ui.pQ = t.value; pModelFilter(); return; }
   if (t.id === 'helpSearch') { ui.helpQ = t.value; const hl = document.getElementById('helpList'); if (hl) hl.innerHTML = helpListHtml(t.value); return; }
+  if (t.id === 'setSearch') { setFilter(t.value); return; }
   if (t.id === 'custSearch') { ui.search = t.value; paintCustList(); return; }
   if (t.id === 'invPropSearch') { const el = document.getElementById('invPropList'); if (el) el.innerHTML = sugHtml(ui.inv, t.value, 'invPickSug'); return; }
   if (t.id === 'propSearch') { const el = document.getElementById('propList'); if (el) el.innerHTML = sugHtml(ui.rec, t.value); return; }

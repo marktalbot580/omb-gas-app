@@ -33,15 +33,15 @@ function remindText(b) {
   const first = greetName(b.name), map = { name: first, time: b.time || '', job: bkLabel(b).toLowerCase(), address: String(b.address || '').replace(/\s*\n+\s*/g, ', '), business: settings.businessName || '' };
   return String(settings.calRemText || CALREM_DEFAULT).replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m)).replace(/\n{3,}/g, '\n\n').trim();
 }
-const remPending = () => bkOn(addDays(localISO(), 1)).filter(b => b.status !== 'done' && !b.remindedAt && isMobileNo(b.phone));
+const remPending = () => bkOn(addDays(localISO(), 1)).filter(b => b.status !== 'done' && !(b.dayNo > 1) && !b.remindedAt && isMobileNo(b.phone));
 function tomorrowHtml() {
   if (settings.calRemOn === 'off') return '';
-  const list = bkOn(addDays(localISO(), 1)).filter(b => b.status !== 'done'); if (!list.length) return '';
+  const list = bkOn(addDays(localISO(), 1)).filter(b => b.status !== 'done' && !(b.dayNo > 1)); if (!list.length) return '';
   const left = remPending().length;
   return `<h2>Tomorrow: remind customers</h2>` + (left ? `<button class="btn gold block" data-act="calRemAll" style="margin-bottom:10px">Text next customer (${left} left)</button>` : '') + list.map(b => {
     const body = encodeURIComponent(remindText(b)), sms = isMobileNo(b.phone), ph = String(b.phone || '').replace(/[^\d+]/g, '');
     const ways = [sms ? `<a class="btn" data-act="calRemSent" data-id="${b.id}" href="sms:${ph}?&body=${body}">Text</a>` : '', b.email ? `<a class="btn" data-act="calRemSent" data-id="${b.id}" href="mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent((settings.businessName || 'Appointment') + ': your appointment tomorrow')}&body=${body}">Email</a>` : ''].join('');
-    return `<div class="card remc"><div class="row sp"><span class="t">${esc(b.time)} · ${esc(b.name || 'No name')}</span>${b.remindedAt ? '<span class="badge complete">reminded</span>' : ''}</div><div class="s">${esc(bkLabel(b))}</div>
+    return `<div class="card remc"><div class="row sp"><span class="t">${esc(b.time)} · ${esc(b.name || 'No name')}</span>${b.remindedAt ? '<span class="badge complete">reminded</span>' : ''}</div><div class="s">${esc(bkLabel(b) + seriesTag(b))}</div>
       ${ways ? `<div class="remways">${ways}</div>` : '<p class="small muted" style="margin:8px 0 0">No mobile number or email saved.</p>'}</div>`;
   }).join('');
 }
@@ -111,7 +111,8 @@ function tellText(b) {
   const main = b.tell !== 'changed' ? 'your ' + job + ' is booked for ' + when + '.'
     : b.toldDay && !dayOnly ? 'I can confirm I will be with you on ' + when + ' for your ' + job + '.'
     : 'your appointment for your ' + job + ' has changed. It is now ' + when + '.';
-  return 'Hi ' + first + ', ' + main + (dayOnly ? ' I will confirm the time nearer the day.' : '') + ' Let me know if that does not suit you.' + sign;
+  const days = seriesOf(b), more = days.length > 1 && b.dayNo === 1 ? ' It is a ' + days.length + ' day job, finishing on ' + dayLong(days[days.length - 1].date) + '.' : '';
+  return 'Hi ' + first + ', ' + main + more + (dayOnly ? ' I will confirm the time nearer the day.' : '') + ' Let me know if that does not suit you.' + sign;
 }
 const tellLabel = (b, how) => how + (b.tell === 'cancelled' ? ' the cancellation' : b.tell === 'changed' ? ' the change' : ' appointment details');
 function tellWays(b) {
@@ -166,14 +167,14 @@ function bkItem(b, withDate) {
   const cl = bkClash(b);
   const mv = withDate ? '' : (typeof bkMoveBtns === 'function' ? bkMoveBtns(b) : '');
   const html = `<button type="button" class="item" data-act="bookOpen" data-id="${b.id}"><div class="row sp"><span class="t">${withDate ? esc(dayShort(b.date)) + ' · ' : ''}${esc(b.time)}–${esc(bkEnd(b))} · ${esc(b.name || 'No name')}</span>${b.status === 'done' ? '<span class="badge complete">done</span>' : cl ? '<span class="badge overdue">clash</span>' : ''}</div>
-    <div class="s">${esc(bkLabel(b))}</div>${!cl && b.auto && b.status !== 'done' && bookings.some(x => x.id !== b.id && x.auto && x.status !== 'done' && x.date === b.date && x.time === b.time) ? '<div class="s" style="color:var(--mut)">Auto schedule: Plan my day will set the time the day before.</div>' : ''}${cl ? `<div class="s" style="color:var(--bad);font-weight:700">Clashes with ${esc(cl.name || 'another appointment')} at ${esc(cl.time)}</div>` : ''}${b.tell && bkCanTell(b) ? `<div class="s" style="color:var(--gold2);font-weight:700">Customer not told ${b.tell === 'new' ? 'yet' : 'of the change'}</div>` : ''}${b.address ? `<div class="s">${esc(addrFirst(b.address))}</div>` : ''}</button>`;
+    <div class="s">${esc(bkLabel(b) + seriesTag(b))}</div>${!cl && b.auto && b.status !== 'done' && bookings.some(x => x.id !== b.id && x.auto && x.status !== 'done' && x.date === b.date && x.time === b.time) ? '<div class="s" style="color:var(--mut)">Auto schedule: Plan my day will set the time the day before.</div>' : ''}${cl ? `<div class="s" style="color:var(--bad);font-weight:700">Clashes with ${esc(cl.name || 'another appointment')} at ${esc(cl.time)}</div>` : ''}${b.tell && bkCanTell(b) ? `<div class="s" style="color:var(--gold2);font-weight:700">Customer not told ${b.tell === 'new' ? 'yet' : 'of the change'}</div>` : ''}${b.address ? `<div class="s">${esc(addrFirst(b.address))}</div>` : ''}</button>`;
   return mv ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${html}</div>${mv}</div>` : html;
 }
 function calGrid(sel, month) {
   const [y, m] = month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = new Date(y, m, 0).getDate(), t = localISO();
   let h = '<div class="calg">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<div class="dn">${d}</div>`).join('');
   for (let i = 0; i < lead; i++) h += '<span></span>';
-  for (let d = 1; d <= dim; d++) { const iso = month + '-' + String(d).padStart(2, '0'); h += `<button type="button" data-act="calDay" data-d="${iso}" class="${iso === t ? 'today ' : ''}${iso === sel ? 'sel' : ''}">${d}${bkOn(iso).length ? '<i></i>' : ''}</button>`; }
+  for (let d = 1; d <= dim; d++) { const iso = month + '-' + String(d).padStart(2, '0'); h += `<button type="button" data-act="calDay" data-d="${iso}" class="${iso === t ? 'today ' : ''}${iso === sel ? 'sel ' : ''}${offOn(iso).length ? 'off' : bhOn(iso) ? 'bh' : workDays().includes(isoDay(iso)) ? '' : 'rest'}" ${dayNote(iso) ? `title="${esc(dayNote(iso))}"` : ''}>${d}${bkOn(iso).length ? '<i></i>' : ''}</button>`; }
   return h + '</div>';
 }
 const calHead = month => `<div class="calhd"><button type="button" data-act="calMonth" data-n="-1" aria-label="Previous month">‹</button><b>${monthLong(month)}</b><button type="button" data-act="calMonth" data-n="1" aria-label="Next month">›</button></div>`;
@@ -186,7 +187,7 @@ function renderCal(v) {
   if (mode === 'today') {
     const up = bookings.filter(b => b.date > t && b.date <= addDays(t, 7)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     const td = bkOn(t);
-    body = `<h2 style="margin-top:0">${dayLong(t)}</h2>
+    body = `<h2 style="margin-top:0">${dayLong(t)}</h2>${dayNoteHtml(t)}
       ${td.length ? td.map(b => bkItem(b)).join('') : '<div class="empty" style="padding:14px">Nothing booked in today.</div>'}
       ${planBtn(t)}
       <button class="btn gold block" data-act="bookNew" data-d="${t}">+ Appointment today</button>
@@ -195,11 +196,11 @@ function renderCal(v) {
   } else if (mode === 'week') {
     const w = s.w || (s.w = mondayOf(localISO())), days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
     body = `<div class="calhd"><button type="button" data-act="calWeek" data-n="-1" aria-label="Previous week">‹</button><b>${esc(dayShort(w))} – ${esc(dayShort(addDays(w, 6)))}</b><button type="button" data-act="calWeek" data-n="1" aria-label="Next week">›</button></div>`
-      + days.map(d => { const l = bkOn(d); return `<div class="row sp wkd"><h2 style="margin:14px 0 6px${d === t ? ';color:var(--gold2)' : ''}">${esc(dayShort(d))}</h2><button type="button" class="btn ghost" data-act="bookNew" data-d="${d}" style="min-height:36px;padding:4px 12px" aria-label="Add on ${esc(dayShort(d))}">+ Add</button></div>` + (l.length ? l.map(b => bkItem(b)).join('') : '<p class="small muted" style="margin:0 0 4px">Nothing booked.</p>') + planBtn(d); }).join('');
+      + days.map(d => { const l = bkOn(d); return `<div class="row sp wkd"><h2 style="margin:14px 0 6px${d === t ? ';color:var(--gold2)' : ''}">${esc(dayShort(d))}${dayNoteHtml(d)}</h2><button type="button" class="btn ghost" data-act="bookNew" data-d="${d}" style="min-height:36px;padding:4px 12px" aria-label="Add on ${esc(dayShort(d))}">+ Add</button></div>` + (l.length ? l.map(b => bkItem(b)).join('') : '<p class="small muted" style="margin:0 0 4px">Nothing booked.</p>') + planBtn(d); }).join('');
   } else {
     const day = bkOn(s.d);
     body = `${calHead(s.m)}${calGrid(s.d, s.m)}
-      <h2 style="margin-top:0">${dayLong(s.d)}</h2>
+      <h2 style="margin-top:0">${dayLong(s.d)}</h2>${dayNoteHtml(s.d)}
       ${day.length ? day.map(b => bkItem(b)).join('') : '<div class="empty" style="padding:14px">Nothing booked this day.</div>'}
       ${planBtn(s.d)}
       <button class="btn gold block" data-act="bookNew" data-d="${s.d}">+ Appointment on this day</button>`;
@@ -207,6 +208,7 @@ function renderCal(v) {
   v.innerHTML = `<h1>Calendar</h1>
     ${calSeg(mode)}
     ${body}
+    <div style="height:10px"></div><button type="button" class="btn block" data-act="offOpen">Time off</button>
     <div style="height:10px"></div><button class="btn block" data-act="syncNow">Sync now</button>
     <div style="height:10px"></div><button class="btn ghost block" data-nav="home">Back to services</button>`;
 }
@@ -247,7 +249,8 @@ function renderBook(v) {
     <h2>When</h2>
     <div class="card">${f('date', 'Date', { type: 'date' })}${B.auto ? f('time', 'Start time (set for you by Auto schedule)', { type: 'time' }).replace('<input', '<input disabled style="opacity:.45"') : f('time', 'Start time', { type: 'time' })}
       <button type="button" class="item tog ${B.auto ? 'on' : ''}" data-act="bookAuto" style="margin-top:2px"><span class="box"></span><span><span class="t">Auto schedule</span><span class="s" style="display:block">Let Plan my day choose the time for this job. Leave it unticked if the customer has agreed a fixed time.</span></span></button>
-      <label class="f"><span>How long</span><select data-bk="mins">${[['30', '30 minutes'], ['45', '45 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours'], ['240', '4 hours'], ['480', 'All day']].map(([m, l]) => `<option value="${m}" ${String(B.mins) === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <label class="f"><span>How long</span><select data-bk="mins">${[['30', '30 minutes'], ['45', '45 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours'], ['240', '4 hours'], ['480', 'All day']].concat(B.series ? [] : [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['d' + n, n + ' days'])).map(([m, l]) => `<option value="${m}" ${String(B.mins) === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div id="bkDays">${bkDaysHtml(B)}</div>
+      ${B.series && B.dayOf > 1 ? `<div class="notice" style="margin:0 0 4px"><b>Day ${B.dayNo} of ${B.dayOf}.</b> Changes to the customer, address, job and notes apply to every day.<button type="button" class="btn block" data-act="bookAddDay" style="margin-top:10px">Add another day</button></div>` : ''}</div>
     <h2>Customer</h2>
     <div class="card">
       ${f('name', 'Customer name')}<div id="bkNameSug"></div>${c ? '<p class="small muted" style="margin:-4px 0 12px">Saved customer. Change the name to book someone new.</p>' : '<p class="small muted" style="margin:-4px 0 12px">Start typing to find a saved customer, or fill in the details for a new one.</p>'}${f('phone', 'Phone', { type: 'tel' })}${f('email', 'Email', { type: 'email' })}
@@ -262,14 +265,22 @@ function renderBook(v) {
     ${isNew ? '' : `<details class="more" style="margin-top:10px"><summary>More</summary>
       <button class="btn block" data-act="bookDone" style="margin-top:10px">${B.status === 'done' ? 'Mark as not done' : 'Mark as done'}</button>
       <div style="height:10px"></div><button class="btn block" data-act="bookIcs">Add to my phone’s calendar</button>
-      <div style="height:10px"></div><button class="btn block ghost" data-act="bookDel">Delete appointment</button></details>`}
+      <div style="height:10px"></div><button class="btn block ghost" data-act="bookDel">${B.series ? 'Delete this day only' : 'Delete appointment'}</button>
+      ${B.series ? `<div style="height:10px"></div><button class="btn block ghost" data-act="bookDelAll">Delete all ${B.dayOf} days</button>` : ''}</details>`}
     <div style="height:10px"></div><button class="btn ghost block" data-act="bookBack">${isNew ? 'Cancel' : 'Back'}</button>`;
+}
+/* under "How long": which dates a job of several days will take, or why the chosen day is unusual */
+function bkDaysHtml(B) {
+  const n = /^d\d+$/.test(String(B.mins)) ? +String(B.mins).slice(1) : 0;
+  if (n && B.date) return `<p class="small" style="margin:-4px 0 4px">${esc(jobDates(B.date, n).map(dayShort).join(', '))}<br><span class="muted">Each day is all day. Days you don’t work are skipped.</span></p>`;
+  const why = B.status === 'done' || !B.date ? '' : diaryWhy(B);
+  return why ? `<p class="small" style="margin:-4px 0 4px;color:var(--warn)">${esc(why)}</p>` : '';
 }
 function bkBack() { ui.book = null; if (ui.bookFrom === 'dash') ui.view = 'dash'; else if (ui.bookFrom === 'quotes') { ui.view = 'invoices'; ui.invTab = 'quotes'; } else if (ui.bookFrom === 'form' && ui.rec) ui.view = 'form'; else if (ui.bookFrom === 'due') ui.view = 'due'; else if (ui.bookFrom === 'pick' && ui.pick) ui.view = 'pick'; else ui.view = ui.bookFrom === 'home' ? 'home' : 'cal'; render(); }
 function bkFill(B, c) { if (!c) return; B.addrNew = false; B.customerId = c.id; B.name = c.name || ''; B.phone = c.phone || ''; B.email = c.email || ''; const ps = (c.properties || []).filter(Boolean); B.address = ps.length === 1 ? ps[0] : (ps.includes(B.address) ? B.address : ''); }
 /* first blank slot on the booking's day (from the day start, in 15 minute steps) that does not overlap another appointment */
 function bkFreeSlot(B) {
-  const len = +B.mins || 60, start = toMin(settings.dayStart || '09:00'), day = bookings.filter(x => x.id !== B.id && x.date === B.date && x.status !== 'done');
+  const len = +B.mins || 60, start = toMin(settings.dayStart || '09:00'), day = bookings.filter(x => x.id !== B.id && x.date === B.date && x.status !== 'done').concat(offBlocks(B.date));
   const fmt = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   for (let t = start; t + len <= 22 * 60; t += 15) if (!day.some(x => toMin(x.time) < t + len && t < toMin(x.time) + (+x.mins || 60))) return fmt(t);
   return '';
@@ -287,13 +298,49 @@ function bkValid(B, noClash) {
   return true;
 }
 function bkSave(noClash) {
-  const B = ui.book; if (!bkValid(B, noClash)) return false;
+  const B = ui.book, many = /^d\d+$/.test(String(B.mins)) ? +String(B.mins).slice(1) : 0, was = bookings.find(x => x.id === B.id), before = was ? { ...was } : null;
+  if (many) { B.mins = '480'; B.auto = false; }
+  const dates = many && B.date ? jobDates(B.date, many) : [B.date];
+  const again = () => { if (many) B.mins = 'd' + many; return false; };
+  if (!bkValid(B, noClash)) return again();
+  /* ask once about anything unusual: another job on a later day, time off, a bank holiday or a day you don't work */
+  const moved = !before || before.date !== B.date || before.time !== B.time || +before.mins !== +B.mins;
+  if (B.status !== 'done' && !noClash && (moved || many)) {
+    const busy = dates.slice(1).filter(d => bkOn(d).some(x => x.id !== B.id && x.status !== 'done' && toMin(x.time) < toMin(B.time) + 480 && toMin(B.time) < toMin(x.time) + (+x.mins || 60)));
+    const why = [busy.length ? 'You already have a job on ' + busy.map(dayShort).join(', ') + '.' : '', ...dates.map(date => diaryWhy({ ...B, date }))].filter(Boolean);
+    if (why.length && !confirm(why.join(' ') + ' Book it anyway?')) return again();
+  }
   { const cu = customers.find(x => x.id === B.customerId), ad = String(B.address || '').trim(); if (cu && ad && !(cu.properties || []).includes(ad)) { (cu.properties = (cu.properties || []).filter(Boolean)).push(ad); cu.updated = Date.now(); cu._dirty = true; saveCustomers(); } }
-  B.updated = Date.now(); const i = bookings.findIndex(x => x.id === B.id);
+  B.updated = Date.now();
+  if (dates.length > 1) Object.assign(B, { series: uid(), dayNo: 1, dayOf: dates.length });
+  const i = bookings.findIndex(x => x.id === B.id);
   if (i >= 0) bookings[i] = { ...B }; else bookings.push({ ...B });
+  dates.slice(1).forEach((date, k) => bookings.push({ ...B, id: uid(), date, dayNo: k + 2, types: [...B.types], tell: '', wasAt: '', remindedAt: 0, etaAt: 0, updated: Date.now() }));
+  if (B.series) {   // the other days are the same job
+    bookings.forEach(x => { if (x.series === B.series && x.id !== B.id) { SERIES_SHARED.forEach(k => { if (B[k] !== undefined) x[k] = Array.isArray(B[k]) ? [...B[k]] : B[k]; }); x.updated = Date.now(); } });
+    moveRest(bookings.find(x => x.id === B.id), before);
+  }
   saveBookings(); syncAll();
   if (B.auto && B.status !== 'done') setTimeout(() => { if (typeof planDay === 'function') planDay(B.date, { silent: true }); }, 0);   // Auto schedule: arrange that day by distance straight away
   return true;
+}
+/* one more day on the end of a longer job */
+function bkAddDay() {
+  if (!bkSave(true)) return;
+  const B = ui.book, days = seriesOf(bookings.find(x => x.id === B.id)); if (!days.length) return;
+  const last = days[days.length - 1], date = jobDates(last.date, 2)[1];
+  bookings.push({ ...last, id: uid(), date, status: 'booked', tell: '', wasAt: '', remindedAt: 0, etaAt: 0, updated: Date.now() });
+  renumber(B.series); saveBookings(); syncAll();
+  const me = bookings.find(x => x.id === B.id); ui.book = { ...me, types: [...me.types] };
+  toast('Added ' + dayShort(date)); const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+/* delete every day of a longer job */
+function bkDelAll() {
+  const B = bookings.find(x => x.id === ui.book.id), days = seriesOf(B); if (!days.length || !confirm('Delete all ' + days.length + ' days of this job?')) return;
+  const ids = new Set(days.map(x => x.id)), first = { ...days[0] }, fq = first.fromQuote;
+  days.forEach(x => deleteRemote('booking', x.id)); bookings = bookings.filter(x => !ids.has(x.id)); saveBookings();
+  if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } }
+  syncAll(); toast('Job deleted'); bkBack(); bkCancelled(first);
 }
 function icsDT(date, min) { const [y, m, d] = date.split('-').map(Number), dt = new Date(y, m - 1, d, Math.floor(min / 60), min % 60), p = n => String(n).padStart(2, '0'); return dt.getFullYear() + p(dt.getMonth() + 1) + p(dt.getDate()) + 'T' + p(dt.getHours()) + p(dt.getMinutes()) + '00'; }
 function icsFor(list) {
@@ -406,7 +453,9 @@ async function calAct(a, b) {
       ui.book = null; invGo(inv, 'invoices'); window.scrollTo(0, 0); return true;
     }
     case 'bookDone': { ui.book.status = ui.book.status === 'done' ? 'booked' : 'done'; if (bkSave()) { toast(ui.book.status === 'done' ? 'Marked as done' : 'Marked as not done'); render(); } return true; }
-    case 'bookDel': if (confirm('Delete this appointment?')) { const gone = bookings.find(x => x.id === ui.book.id); deleteRemote('booking', ui.book.id); const fq = ui.book.fromQuote; bookings = bookings.filter(x => x.id !== ui.book.id); saveBookings(); if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } } syncAll(); toast('Appointment deleted'); bkBack(); if (gone) bkCancelled(gone); } return true;
+    case 'bookAddDay': bkAddDay(); return true;
+    case 'bookDelAll': bkDelAll(); return true;
+    case 'bookDel': if (confirm(ui.book.series ? 'Delete day ' + ui.book.dayNo + ' of this job? The other days stay.' : 'Delete this appointment?')) { const gone = bookings.find(x => x.id === ui.book.id); deleteRemote('booking', ui.book.id); const fq = ui.book.fromQuote; bookings = bookings.filter(x => x.id !== ui.book.id); if (ui.book.series) renumber(ui.book.series); saveBookings(); if (fq && !bookings.some(x => x.fromQuote === fq)) { const qq = records.find(x => x.id === fq); if (qq && qq.qBooked) { qq.qBooked = ''; persistRec(qq); } } syncAll(); toast('Appointment deleted'); bkBack(); if (gone) bkCancelled(gone); } return true;
     case 'bookBack': bkBack(); return true;
     case 'bookStart': bkStart(); return true;
     case 'bookIcs': if (bkValid(ui.book)) saveFile(icsFor([ui.book]), 'Appointment ' + ui.book.date + '.ics', 'text/calendar'); return true;
@@ -430,4 +479,5 @@ document.addEventListener('change', e => {
   if (k === 'propPick') { const c = customers.find(x => x.id === B.customerId), ps = c ? (c.properties || []).filter(Boolean) : []; if (t.value === '__new') { B.addrNew = true; B.address = ''; } else if (t.value !== '') { B.addrNew = false; B.address = ps[+t.value] || ''; } render(); window.scrollTo(0, y); }
   else if (k === 'address' || k === 'addrpc') { const w = t.closest('.addrw'); B.address = joinAddr(w.querySelector('textarea').value, w.querySelector('.pc').value); }
   else B[k] = t.value;
+  if (k === 'mins' || k === 'date' || k === 'time') { const el = document.getElementById('bkDays'); if (el) el.innerHTML = bkDaysHtml(B); }
 });

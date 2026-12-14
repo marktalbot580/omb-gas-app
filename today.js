@@ -31,9 +31,9 @@ const dueSoon = () => { try { return remItems().filter(x => x.days <= 7); } catc
 function setupItems() {
   const oil = workType() === 'oil', ac = workType() === 'ac', regOk = ac ? !!settings.engineerName : oil ? !!(settings.oftecReg && settings.engineerName) : !!(settings.gasSafeReg && settings.gasSafeId && settings.engineerName);
   return [
-    { ok: !!(settings.businessName && settings.address), t: 'Business name and address', s: 'On every certificate, quote and invoice', go: 'settings' },
-    { ok: !!settings.logo, t: 'Your logo', s: 'Shows at the top of your paperwork', go: 'settings' },
-    { ok: regOk, t: ac ? 'Your name' : oil ? 'OFTEC number and your name' : 'Gas Safe number and your ID', s: 'Needed before you issue a certificate', go: 'settings' },
+    { ok: !!(settings.businessName && settings.address), t: 'Business name and address', s: 'On every certificate, quote and invoice', go: 'settings', sp: 'business' },
+    { ok: !!settings.logo, t: 'Your logo', s: 'Shows at the top of your paperwork', go: 'settings', sp: 'logos' },
+    { ok: regOk, t: ac ? 'Your name' : oil ? 'OFTEC number and your name' : 'Gas Safe number and your ID', s: 'Needed before you issue a certificate', go: 'settings', sp: ac ? 'logos' : 'business' },
     { ok: !!(settings.qList || []).some(i => +i.cost > 0), t: 'Your price list', s: 'For boiler quotes. Import a spreadsheet or add as you go.', go: 'prices', optional: true }
   ];
 }
@@ -43,7 +43,7 @@ function setupHtml() {
   const done = it.filter(x => x.ok).length;
   return `<div class="checklist"><h2 style="margin-top:4px">Welcome. A few things first.</h2><p class="muted" style="margin:0 0 6px">These go on every certificate, quote and invoice, so it is worth doing once.</p>
     <div class="prog"><div style="width:${Math.round(done / it.length * 100)}%"></div></div>
-    ${it.map(x => `<div class="ci ${x.ok ? 'done' : ''}"><span class="ck">${x.ok ? '&#10003;' : ''}</span><div class="tx"><b>${esc(x.t)}</b><span>${esc(x.ok ? 'Done' : x.s)}</span></div>${x.ok ? '' : `<button type="button" class="btn ${x.go === 'settings' && x === it.find(y => !y.ok) ? 'gold' : ''}" style="min-height:44px;padding:8px 14px" ${x.go === 'prices' ? 'data-act="pricesOpen"' : 'data-nav="settings"'}>Add</button>`}</div>`).join('')}</div>`;
+    ${it.map(x => `<div class="ci ${x.ok ? 'done' : ''}"><span class="ck">${x.ok ? '&#10003;' : ''}</span><div class="tx"><b>${esc(x.t)}</b><span>${esc(x.ok ? 'Done' : x.s)}</span></div>${x.ok ? '' : `<button type="button" class="btn ${x.go === 'settings' && x === it.find(y => !y.ok) ? 'gold' : ''}" style="min-height:44px;padding:8px 14px" ${x.go === 'prices' ? 'data-act="pricesOpen"' : 'data-nav="settings" data-sp="' + x.sp + '"'}>Add</button>`}</div>`).join('')}</div>`;
 }
 function tagFor(b) {
   if (b.status === 'done') return '<span class="tag ok"><i></i>Done</span>';

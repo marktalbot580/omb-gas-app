@@ -5,7 +5,7 @@
   const OLD = /^(←\s*)?back( to (settings|invoices|services|tools|the customer|boiler list|the dashboard|the visit))?$/i;
   let stack = [], last = null, going = false;
 
-  const idOf = () => ({ custEdit: ui.cust && ui.cust.id, invEdit: ui.inv && ui.inv.id, invPrint: ui.inv && ui.inv.id, book: ui.book && ui.book.id, expEdit: ui.exp && ui.exp.id }[ui.view] || '');
+  const idOf = () => ({ custEdit: ui.cust && ui.cust.id, invEdit: ui.inv && ui.inv.id, invPrint: ui.inv && ui.inv.id, book: ui.book && ui.book.id, expEdit: ui.exp && ui.exp.id, settings: ui.sTab }[ui.view] || '');
   function snap() {
     return { view: ui.view, id: idOf(), invTab: ui.invTab, sTab: ui.sTab, cTab: ui.cTab, calMode: ui.calMode, invFrom: ui.invFrom, book: ui.book, bookFrom: ui.bookFrom,
       rec: ui.view === 'form' && ui.rec ? ui.rec.id : '', job: ui.job, step: ui.step, formFrom: ui.formFrom, toolBack: ui.toolBack, y: 0 };
@@ -17,7 +17,7 @@
     if (ROOT.includes(now.view)) { stack = []; return; }
     const top = stack[stack.length - 1];
     if (top && same(top, now)) stack.pop();   // the app took you back by itself (Done, Save and so on)
-    else if (last.view !== now.view && last.view !== 'pick') { last.y = window.scrollY; stack.push(last); if (stack.length > 20) stack.shift(); }
+    else if ((last.view !== now.view || (now.view === 'settings' && last.id !== now.id)) && last.view !== 'pick') { last.y = window.scrollY; stack.push(last); if (stack.length > 20) stack.shift(); }
   }
 
   /* puts a page back as it was; false if the thing on it has since been deleted */
@@ -56,7 +56,8 @@
     const visit = ui.view === 'invEdit' && ui.invFrom === 'visit';
     if (goPrevious()) { if (visit && ui.view === 'form') ensureInvPdf(jobRecs() || [ui.rec]).then(() => render()).catch(e => console.error(e)); return; }
     if (old) return old.click();
-    ui.view = 'home'; render();
+    if (ui.view === 'settings' && ui.sTab) ui.sTab = ''; else ui.view = 'home';
+    render();
   }
 
   /* draws the top button and puts away the older Back buttons, so there is only ever one */

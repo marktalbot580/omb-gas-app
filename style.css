@@ -546,3 +546,26 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 .mntype{align-items:center;gap:10px;margin-top:8px}.mntype span{min-width:0;overflow-wrap:anywhere}
 .seg.ledshow{margin:10px 0}
 .row.ledadd{gap:8px;margin-top:10px}.ledadd .btn{min-width:0;padding-left:6px;padding-right:6px}
+/* diary: working days, time off and bank holidays */
+.wdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wdays button{min-height:48px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--inp);color:var(--mut);font:inherit;font-size:14px;font-weight:600}
+.wdays button.on{background:var(--gold);border-color:var(--gold);color:#17130a}
+.daynote{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:-4px 0 8px}
+.daynote.off{color:var(--warn)}
+h2 .daynote{margin:2px 0 0;font-family:inherit}
+.calg button.rest{opacity:.55}
+.calg button.bh{border-style:dashed;border-color:var(--mut)}
+.calg button.off{border-color:var(--warn);background:repeating-linear-gradient(45deg,var(--card),var(--card) 5px,rgba(224,160,58,.28) 5px,rgba(224,160,58,.28) 10px)}
+.calg button.sel.off,.calg button.sel.bh{background:var(--gold2);color:#111}
+.offrow{margin-bottom:10px;gap:10px}
+/* settings: a menu of short pages */
+.setg h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 4px 8px}
+.setg .box{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.setr{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 14px;background:none;border:0;border-top:1px solid var(--line);color:var(--txt);font:inherit;text-align:left}
+.setr:first-child{border-top:0}
+.setr b{display:block;font-weight:650}
+.setr span span{display:block;font-size:13px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+.setr span span.warn{color:var(--warn);font-weight:600}
+.setr>span{flex:1;min-width:0}
+.setr i{font-style:normal;color:var(--mut);font-size:22px}
+.setdesc{color:var(--mut);margin:-8px 0 0}

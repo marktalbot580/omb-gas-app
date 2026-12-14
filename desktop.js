@@ -71,9 +71,12 @@
     const s = toMin(time), end = s + (+b.mins || 60);
     const clash = bookings.find(x => x.id !== id && x.date === date && x.status !== 'done' && toMin(x.time) < end && s < toMin(x.time) + (+x.mins || 60));
     if (clash && !confirm('You already have ' + (clash.name || 'an appointment') + ' at ' + clash.time + ' that day. Move it anyway?')) return;
+    const why = diaryWhy({ ...b, date, time });
+    if (why && !confirm(why + ' Move it anyway?')) return;
     const before = { ...b };
     Object.assign(b, { date, time, auto: false, etaAt: 0, remindedAt: 0, updated: Date.now() });
     bkFlag(b, before);
+    moveRest(b, before);
     if (b.fromQuote && before.date !== date) { const q = records.find(z => z.id === b.fromQuote); if (q) { q.qBooked = date; persistRec(q); } }
     saveBookings(); syncAll();
     if ((ui.calMode || '') === 'month') { const c = calState(); c.d = date; c.m = date.slice(0, 7); }
