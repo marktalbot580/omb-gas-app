@@ -107,6 +107,9 @@ const HELP = [
 <li><b>Previous jobs:</b> their upcoming appointments, saved reports, and every job you have done for them.</li></ul>
 <p>Deleting a customer does not delete their past records.</p>` },
 
+  { t: 'Other jobs and the timer', k: 'other job timer clock time tap leak quick on the spot stopped me',
+    h: `<p>Asked to do something on the spot? On <b>Today</b> tap <b>New</b>, then <b>Other job</b>. The timer starts. Type what it is and who it is for, now or later; it is kept as you type.</p>
+<p>The <b>Timer running</b> box at the top of Today has <b>Stop the timer</b>. Stopping marks the job done and keeps the time, which also counts on your Dashboard. Then tap <b>Invoice this job</b>. Started by mistake? Open it, tap <b>More</b>, then delete it.</p>` },
   { t: 'Time off, working days and longer jobs', k: 'holiday leave day off half morning afternoon bank holiday weekend working hours multi day two days boiler install',
     h: `<p><b>Time off:</b> tap <b>Time off</b> at the bottom of the calendar (or Settings → Calendar). Choose the first day, the last day if it is more than one, and all day, morning or afternoon. It shows on the calendar, and you are asked before booking over it.</p>
 <p><b>Working days:</b> in <b>Settings → Calendar</b> tick the days you work, set when your day starts and finishes, and choose which bank holidays apply to you. You are asked before booking outside them. Hours are only checked once you set a finish time.</p>

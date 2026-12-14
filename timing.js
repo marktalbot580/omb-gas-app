@@ -46,7 +46,32 @@
     if (!B.tOut) return `<div class="card tmcard"><p style="margin:0 0 8px">On site since <b>${hm(B.tIn)}</b></p><button type="button" class="btn gold block" data-tm="bout">Finished – stop the clock</button></div>`;
     return `<div class="card tmcard"><div class="row sp"><b>Time on site</b><span>${long(mins(B))} (${hm(B.tIn)} to ${hm(B.tOut)})</span></div><button type="button" class="btn block" data-tm="bclear" style="margin-top:8px">Clear these times</button></div>`;
   }
+  /* ---------- "Other job" from New: a job made on the spot with the clock already running ---------- */
+  const running = () => bookings.filter(b => b.tIn && !b.tOut && Date.now() - b.tIn < 864e5 && !bkForms(b).filter(timed).length).sort((a, b) => b.tIn - a.tIn);
+  /* what stopping the clock changes; a job started on the spot is finished too, and its length is the time it took */
+  const stopPatch = b => { const now = Date.now(); return b.quick ? { tOut: now, status: 'done', mins: String(Math.max(15, Math.ceil((now - b.tIn) / 900000) * 15)) } : { tOut: now }; };
+  const openJob = b => { ui.book = { ...b, types: [...(b.types || [])] }; ui.bookFrom = 'home'; ui.view = 'book'; render(); window.scrollTo(0, 0); };
+  window.startOtherJob = function () {
+    const busy = running().find(b => b.quick);
+    if (busy) {
+      if (!confirm('The timer is still running on another job. Stop it and start a new one?')) return;
+      Object.assign(busy, stopPatch(busy), { updated: Date.now() });
+    }
+    const now = new Date(), b = newBook({});
+    Object.assign(b, { date: todayISO(), time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), mins: '60', types: ['other'], other: '', quick: true, updated: Date.now() }, on() ? { tIn: Date.now(), tOut: 0 } : {});
+    bookings.push(b); saveBookings(); syncAll(); openJob(b);
+    toast(on() ? 'Timer started' : 'Job added. Turn on Time my jobs in Settings to use the timer');
+  };
+  const runningHtml = () => running().map(b => `<div class="card tmcard" style="border-color:var(--gold)"><div class="row sp"><b>Timer running</b><b data-since="${b.tIn}">${long(Math.floor((Date.now() - b.tIn) / 60000))}</b></div>
+    <p class="muted" style="margin:4px 0 10px">${esc([b.other || bkLabel(b), b.name].filter(Boolean).join(' · '))} · since ${hm(b.tIn)}</p>
+    <div class="tmrow"><button type="button" class="btn gold" data-tm="stop" data-id="${b.id}">Stop the timer</button><button type="button" class="btn" data-tm="open" data-id="${b.id}">Open the job</button></div></div>`).join('');
+  setInterval(() => document.querySelectorAll('[data-since]').forEach(e => { e.textContent = long(Math.floor((Date.now() - +e.dataset.since) / 60000)); }), 15000);
+
   const saved = () => bookings.find(x => x.id === ui.book.id);
+  /* a job started on the spot is already in the calendar, so what is typed on it is kept without pressing Save */
+  const keep = () => setTimeout(() => { if (ui.view !== 'book' || !ui.book || !ui.book.quick) return; const b = saved(); if (b) { Object.assign(b, ui.book, { types: [...ui.book.types], updated: Date.now() }); saveBookings(); syncAll(); } }, 0);
+  ['input', 'change'].forEach(ev => window.addEventListener(ev, keep));
+  window.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-act="bookOther"]')) keep(); });
   function setBooking(patch) {
     Object.assign(ui.book, patch);
     const b = saved(); if (b) { Object.assign(b, patch); b.updated = Date.now(); saveBookings(); syncAll(); }
@@ -58,6 +83,7 @@
     draw.apply(this, arguments);
     if (!on()) return;
     const v = document.querySelector('#view');
+    if (ui.view === 'home') { const html = runningHtml(); if (html) v.insertAdjacentHTML('afterbegin', html); }
     if (ui.view === 'form' && ui.rec && timed(ui.rec) && (ui.step === 0 || ui.step === stepsOf(ui.rec).length - 1)) {
       const h = v.querySelector('.steptitle'); if (h) h.insertAdjacentHTML('afterend', formCard(ui.rec));
     }
@@ -71,7 +97,15 @@
     const b = e.target.closest && e.target.closest('[data-tm]'); if (!b) return;
     const a = b.dataset.tm, now = Date.now();
     if (a === 'bin') setBooking({ tIn: now, tOut: 0 });
-    else if (a === 'bout') setBooking({ tOut: now });
+    else if (a === 'bout') { setBooking(stopPatch({ ...saved(), ...ui.book })); keep(); }
+    else if (a === 'open' || a === 'stop') {
+      const x = bookings.find(z => z.id === b.dataset.id); if (!x) return;
+      if (a === 'stop') {
+        Object.assign(x, stopPatch(x), { updated: Date.now() }); saveBookings(); syncAll();
+        toast('Timer stopped: ' + long(mins(x))); if (!x.quick) return redraw();
+      }
+      return openJob(x);
+    }
     else if (a === 'bclear') setBooking({ tIn: 0, tOut: 0 });
     else {
       if (a === 'in') setTimes(ui.rec, { tIn: now, tOut: 0, tNo: false });

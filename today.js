@@ -8,6 +8,7 @@ function showNewSheet() {
   const opt = ([t, l]) => `<button type="button" class="opt" data-act="newRec" data-type="${t}"><span>${esc(newName(l))}${NEW_SUB[t] ? `<small>${esc(NEW_SUB[t])}</small>` : ''}</span></button>`;
   const d = document.createElement('div'); d.id = 'newSheet'; d.className = 'sheetbg';
   d.innerHTML = `<div class="sheet" role="dialog" aria-label="New"><div class="grab"></div><h2>What are you doing?</h2>
+    <button type="button" class="opt" data-act="newOther"><span>Other job<small>A tap, a leak, anything without a form. Starts the timer.</small></span></button>
     <div class="lab">Certificates and records</div>${rec.map(opt).join('')}
     ${rec.length > 1 ? `<button type="button" class="opt" data-act="pickAll2"><span>Several forms at one visit<small>Tick everything you are doing at this property</small></span></button>` : ''}
     <div class="lab">Quotes and invoices</div>${quo.map(opt).join('')}
@@ -15,7 +16,7 @@ function showNewSheet() {
     <button type="button" class="btn block" data-act="sheetClose" style="margin-top:6px">Cancel</button></div>`;
   document.body.appendChild(d);
 }
-const nextBookings = () => bkOn(localISO()).filter(b => b.status !== 'done');
+const nextBookings = () => bkOn(localISO()).filter(b => b.status !== 'done' && !(b.quick && b.tIn && !b.tOut));   // a job being timed has its own card
 function todayNext(list) {
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   return list.find(b => toMin(b.time) + (+b.mins || 60) > nm) || list[0] || null;
@@ -78,6 +79,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'newSheet') { if (CLOUD.locked()) { lockedMsg(); return; } showNewSheet(); }
+  else if (a === 'newOther') { if (CLOUD.locked()) { lockedMsg(); return; } startOtherJob(); }
   else if (a === 'sheetClose') { const s = document.getElementById('newSheet'); if (s) s.remove(); }
   else if (a === 'pickAll2') { ui.formFrom = null; ui.pick = { types: {}, customer: null }; ui.view = 'pick'; render(); window.scrollTo(0, 0); }
   else if (a === 'todayStart') {
