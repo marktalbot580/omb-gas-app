@@ -2191,6 +2191,12 @@ def run():
         check('a settings page opens with one Back button', ev(pg, "!!document.querySelector('[data-s=sortCode]').offsetParent && document.querySelectorAll('#view .fgback').length===1"))
         pg.click('#view .fgback button'); pg.wait_for_timeout(150)
         check('Back returns to the settings menu', ev(pg, "ui.view==='settings' && ui.sTab==='' && !!document.querySelector('#setSearch')"))
+        ev(pg, "settings.logo=''; settings.businessName='A'; settings.address='B'; ui.view='home'; render()")
+        check('setting up is one line on Today', ev(pg, "document.querySelectorAll('.setupline').length===1 && document.querySelector('.setupline').offsetHeight<90"))
+        pg.click('.setupline')
+        check('the setup line opens the right settings page', ev(pg, "ui.view==='settings' && !!ui.sTab"))
+        ev(pg, "ui.rec=newRecord(null,'gas'); ui.job=null; ui.step=1; ui.view='form'; render()")
+        check('Back and Next on forms are large', ev(pg, "[...document.querySelectorAll('#nav button')].every(b=>parseFloat(getComputedStyle(b).fontSize)>=18 && b.offsetHeight>=56)"))
         check('no page errors in the diary and settings checks', not errs, errs)
         ctx.close()
 

@@ -100,9 +100,10 @@ const HELP = [
 <ul><li>Use the search box to find a name, phone number, email, address, invoice number or certificate number.</li>
 <li>Sort by <b>A–Z</b>, <b>Most used</b> or <b>♥ Favourites</b>.</li>
 <li>Tap <b>+ Customer</b> to add one.</li></ul>
-<p>Tap a customer to open their card. It has three tabs:</p>
-<ul><li><b>Customer:</b> their name, phone (with a Call button), email, billing address and property addresses. Start forms or tools for them from here.</li>
-<li><b>Navigate:</b> one tap on a property opens it in your maps app for directions. Choose Google Maps, Apple Maps or Waze in Settings → Screen and forms → Navigation.</li>
+<p>Tap a customer to open their card. The buttons at the top <b>Call</b>, <b>Text</b>, <b>Navigate</b> (choose which property if they have more than one) or start a <b>New job</b>. Choose Google Maps, Apple Maps or Waze in Settings → Screen and forms → Navigation.</p>
+<p>Below are three tabs:</p>
+<ul><li><b>Customer:</b> their name, phone, email, billing address and property addresses. Start forms or tools for them from here.</li>
+<li><b>Appliances:</b> the appliances recorded at their properties.</li>
 <li><b>Previous jobs:</b> their upcoming appointments, saved reports, and every job you have done for them.</li></ul>
 <p>Deleting a customer does not delete their past records.</p>` },
 

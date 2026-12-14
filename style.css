@@ -569,3 +569,10 @@ h2 .daynote{margin:2px 0 0;font-family:inherit}
 .setr>span{flex:1;min-width:0}
 .setr i{font-style:normal;color:var(--mut);font-size:22px}
 .setdesc{color:var(--mut);margin:-8px 0 0}
+/* Back and Next on forms: large, centred words (the bottom bar's small icon-label style must not apply to them) */
+#nav.tabs.wiz button{flex-direction:row;justify-content:center;min-height:56px;padding:10px 8px;font-size:18px;font-weight:700}
+#nav.tabs.wiz button:not(.gold){color:var(--txt);background:var(--card);border:1px solid var(--line)}
+/* one line in place of the welcome checklist */
+.setupline{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:10px 14px;background:var(--card);border:1px solid var(--warn);border-radius:14px;color:var(--txt);font:inherit;text-align:left}
+.setupline>span{flex:1;min-width:0}.setupline b{display:block}.setupline span span{display:block;font-size:13px;color:var(--mut)}
+.setupline i{font-style:normal;font-weight:700;color:var(--gold2)}

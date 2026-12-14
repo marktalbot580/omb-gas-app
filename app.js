@@ -891,12 +891,11 @@ function renderCustEdit(v) {
   v.innerHTML = `
     <h1>${c._new ? 'New customer' : 'Edit customer'}</h1>
     ${c._new ? '' : custQuick(c)}
-    ${c._new ? '' : `<div class="stabs grid">${[['cust', 'Customer'], ['nav', 'Navigate'], ['appl', 'Appliances'], ['jobs', 'Previous jobs']].map(([k, l]) => `<button type="button" class="${cTab === k ? 'on' : ''}" data-act="cTab" data-t="${k}">${l}</button>`).join('')}</div>`}
+    ${c._new ? '' : `<div class="stabs grid">${[['cust', 'Customer'], ['appl', 'Appliances'], ['jobs', 'Previous jobs']].map(([k, l]) => `<button type="button" class="${cTab === k ? 'on' : ''}" data-act="cTab" data-t="${k}">${l}</button>`).join('')}</div>`}
     <div data-ctab="cust" ${cTab === 'cust' ? '' : 'hidden'}>
     <div class="card">
       <label class="f"><span>Name <b>*</b></span><input data-c="name" value="${esc(c.name)}" autocomplete="off"></label>
       <label class="f"><span>Phone</span><input data-c="phone" type="tel" inputmode="tel" value="${esc(c.phone)}"></label>
-      ${!c._new && String(c.phone || '').replace(/\D/g, '').length >= 5 ? `<a class="btn block" style="text-align:center;text-decoration:none;margin:-4px 0 12px" href="${telHref(c.phone)}">&#128222; Call ${esc(c.phone)}</a>` : ''}
       <label class="f"><span>Email</span><input data-c="email" type="email" inputmode="email" autocapitalize="none" value="${esc(c.email)}"></label>
       <button type="button" class="item tog ${c.noRemind ? 'on' : ''}" data-act="custNoRem" style="margin-bottom:12px"><span class="box"></span><span><span class="t">Never send reminder emails to this customer</span><span class="s" style="display:block">Applies to the automatic reminders. You can still text or email them yourself.</span></span></button>
       ${addrBox('cust', 'billing', 'Billing address')}
@@ -926,7 +925,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v344';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v345';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {

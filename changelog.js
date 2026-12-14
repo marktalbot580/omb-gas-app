@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v345', items: ['Forms: bigger Back and Next buttons.', 'Today: the welcome list is now one line, so your next job stays on screen.', 'Customer page: Call and Navigate appear once, and the tabs fit on one row.'] },
   { v: 'v344', items: ['Time off: book a holiday, a day or half a day from the calendar. It shows on the calendar and you are asked before booking over it.', 'Working days, hours and bank holidays: set yours in Settings, Calendar.', 'Jobs over more than one day: under How long, choose 2 to 10 days.', 'Settings is now a menu with a search box, and shows in orange what is still missing.'] },
   { v: 'v343', items: ['Print for accountant can start with a Summary page: income received, expenses, profit and each payment.', 'Receipts and added income always keep a date, and an amount typed as 12,50 is read as £12.50.'] },
   { v: 'v342', items: ['Receipts and added income: pick the customer first, then their job, newest first.'] },

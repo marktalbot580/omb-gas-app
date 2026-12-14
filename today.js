@@ -1,4 +1,4 @@
-/* The Today screen: next job, later today, due this week, overdue invoices, the New sheet and the first-run checklist.
+/* The Today screen: next job, later today, due this week, overdue invoices, the New sheet and the first-run setup line.
    Uses what the app already keeps: bookings (cal.js), annual checks due (reminders.js) and invoices. */
 const NEW_SUB = { gas: 'Landlord or homeowner', service: 'Service or repair of a gas boiler', legionella: 'Hot and cold water system checks', aircon: 'Install and commissioning report', oil: 'Service, commissioning or repair', oiltank: 'Tank, bund and oil supply pipework', quote: 'A quotation for a new boiler', gquote: 'Bathrooms, radiators, repairs and other work' };
 const newName = l => String(l).replace(/^\+\s*New\s*/i, '').replace(/^./, c => c.toUpperCase());
@@ -38,12 +38,9 @@ function setupItems() {
   ];
 }
 function setupHtml() {
-  const it = setupItems(), core = it.filter(x => !x.optional);
-  if (core.every(x => x.ok)) return '';
-  const done = it.filter(x => x.ok).length;
-  return `<div class="checklist"><h2 style="margin-top:4px">Welcome. A few things first.</h2><p class="muted" style="margin:0 0 6px">These go on every certificate, quote and invoice, so it is worth doing once.</p>
-    <div class="prog"><div style="width:${Math.round(done / it.length * 100)}%"></div></div>
-    ${it.map(x => `<div class="ci ${x.ok ? 'done' : ''}"><span class="ck">${x.ok ? '&#10003;' : ''}</span><div class="tx"><b>${esc(x.t)}</b><span>${esc(x.ok ? 'Done' : x.s)}</span></div>${x.ok ? '' : `<button type="button" class="btn ${x.go === 'settings' && x === it.find(y => !y.ok) ? 'gold' : ''}" style="min-height:44px;padding:8px 14px" ${x.go === 'prices' ? 'data-act="pricesOpen"' : 'data-nav="settings" data-sp="' + x.sp + '"'}>Add</button>`}</div>`).join('')}</div>`;
+  const left = setupItems().filter(x => !x.optional && !x.ok), x = left[0];
+  if (!x) return '';
+  return `<button type="button" class="setupline" data-nav="settings" data-sp="${x.sp}"><span><b>Finish setting up</b><span>${esc(x.t)}${left.length > 1 ? ' and ' + (left.length - 1) + ' more' : ''}</span></span><i>Add ›</i></button>`;
 }
 function tagFor(b) {
   if (b.status === 'done') return '<span class="tag ok"><i></i>Done</span>';
