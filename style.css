@@ -5,7 +5,7 @@
 @font-face{font-family:"JetBrains Mono";font-weight:500;font-display:swap;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
 :root{
   --bg:#0c0e10; --card:#15191c; --card2:#1d2327; --line:#2a3237;
-  --txt:#f2efe8; --mut:#a9b1b5; --gold:#d9b25f; --gold2:#e6c778;
+  --txt:#f2efe8; --mut:#a9b1b5; --gold:#c9a24b; --gold2:#d9be81;
   --ok:#3ddc97; --bad:#e5564b; --warn:#e0a03a;
   --r:14px; --bar:#0a0a0b; --inp:#101012; --sel:#251f10; --gold-ink:#e6c778; --btn-ink:#17130a; --onbad:#fff; --glass:rgba(12,14,16,.9);
 }
@@ -305,9 +305,10 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(217,178,95,.14
 .boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:60vh;color:var(--mut)}.boot img{border-radius:16px}.boot p{margin:0;font-size:14px}.bootspin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:bootspin .9s linear infinite}@keyframes bootspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bootspin{animation:none}}
 
 /* ---------- light mode ---------- */
-html[data-theme=light]{color-scheme:light;--bg:#f5f2ea;--card:#ffffff;--card2:#efeadf;--line:#d4cdbb;--txt:#1b1d1f;--mut:#585f63;--gold:#d9b25f;--gold2:#7a5a10;--gold-ink:#7a5a10;--ok:#17794a;--bad:#b3261e;--warn:#8a5a00;--bar:#ffffff;--inp:#ffffff;--sel:#f6ebcf;--glass:rgba(255,255,255,.92)}
+html[data-theme=light]{color-scheme:light;--bg:#f5f2ea;--card:#ffffff;--card2:#efeadf;--line:#d4cdbb;--txt:#1b1d1f;--mut:#585f63;--gold:#c9a24b;--gold2:#7a5a10;--gold-ink:#7a5a10;--ok:#17794a;--bad:#b3261e;--warn:#8a5a00;--bar:#ffffff;--inp:#ffffff;--sel:#f6ebcf;--glass:rgba(255,255,255,.92)}
 html[data-theme=light] .btn.gold,html[data-theme=light] .seg button.on,html[data-theme=light] .stabs button.on,html[data-theme=light] .calg button.sel,html[data-theme=light] .gate-tabs button.on,html[data-theme=light] .helpbtn.on{background:#d9b25f;border-color:#c79d3f;color:#1a1405}
 html[data-theme=light] .calg button.sel i{background:#1a1405}
+html[data-theme=light] .f>span b,html[data-theme=light] .btn.sec::after,html[data-theme=light] .item.crow .callb{color:var(--gold2)}
 html[data-theme=light] .seg button.on.pass{background:#17794a;border-color:#17794a;color:#fff}
 html[data-theme=light] .badge.draft,html[data-theme=light] .badge.unpaid{background:#f3e7c4;color:#6b4d08}
 html[data-theme=light] .badge.complete,html[data-theme=light] .badge.paid,html[data-theme=light] .badge.invd{background:#d8f0e2;color:#0f5c37}

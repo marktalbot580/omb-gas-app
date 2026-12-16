@@ -148,7 +148,6 @@ function placeholderLogo(name, force) {
   c.font = '800 ' + (t.length > 2 ? 70 : 96) + 'px "Bricolage Grotesque",Helvetica,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 100, 106);
   return cv.toDataURL('image/png');
 }
-function mixHex(h, to, k) { const n = x => parseInt(h.slice(x, x + 2), 16); return '#' + [1, 3, 5].map(i => Math.round(n(i) + (to - n(i)) * k).toString(16).padStart(2, '0')).join(''); }
 let _brandKey = '';
 function applyBrand() {
   const key = [settings.logo && settings.logo.length, settings.businessName, settings.logoBg].join('|');
@@ -157,8 +156,6 @@ function applyBrand() {
   if (img) { img.src = settings.logo || placeholderLogo(settings.businessName); img.style.background = settings.logo && settings.logoBg !== 'clear' ? (settings.logoBg === 'black' ? '#000' : '#fff') : ''; }
   if (st) st.textContent = name;
   document.title = name;
-  const a = '#c9a24b';   // the gold theme is fixed
-  document.documentElement.style.setProperty('--gold', a); document.documentElement.style.setProperty('--gold2', mixHex(a, 255, 0.3));
 }
 
 const ui = {
@@ -925,7 +922,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v346';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v347';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
