@@ -640,6 +640,13 @@ def run():
         check('receipt with no total line or real date is left blank', r == {'total': '', 'date': '', 'supplier': ''}, r)
         r = rd('BOB PARTS LTD\nAmount due 1,234.50', ['Bob Parts Ltd'])
         check('receipt reading knows a shop used before', r['supplier'] == 'Bob Parts Ltd' and r['total'] == '1234.50', r)
+        # a date read from the photo must show in the box, not only be saved
+        ev(pg, "window.__read = OMBOCR.read; OMBOCR.read = async () => ({ total: '12.00', date: '2026-01-05', supplier: '' })")
+        ev(pg, "ui.view='invoices';ui.invTab='exp';render()"); pg.click('[data-mn=add]')
+        pg.set_input_files('input[data-xphoto] >> nth=1', '/tmp/receipt.jpg'); pg.wait_for_timeout(700)
+        got = ev(pg, "[ui.exp.date, document.querySelector('.dtx').value]")
+        check('date read from the photo shows in the date box', got == ['2026-01-05', '05/01/2026'], got)
+        ev(pg, "expenses.shift(); saveExpenses(); OMBOCR.read = window.__read; ui.view='invoices'; render()")
         check('no page errors on the receipts and ledger screens', not errs, errs)
         ctx.close()
 

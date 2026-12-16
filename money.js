@@ -222,7 +222,7 @@
     if (ui.view !== 'expEdit' || ui.exp !== e || locked()) return;   // he has moved on, so leave the receipt as he saved it
     const got = [], put = (k, v) => { const box = document.querySelector(`[data-x=${k}]`); if (!box) return; e[k] = v; box.value = v; return box; };
     if (r.total && !String(e.total || '').trim() && put('total', r.total)) got.push('total');
-    if (r.date && !dated.has(e) && isNew.has(e) && !document.activeElement.matches('.dtx')) { const box = put('date', r.date); if (box) { const tx = box.parentNode.querySelector('.dtx'); if (tx) tx.value = ukDate(r.date); got.push('date'); } }
+    if (r.date && !dated.has(e) && isNew.has(e) && !document.activeElement.matches('.dtx')) { const box = put('date', r.date); if (box) { const tx = box.closest('.dt').querySelector('.dtx'); if (tx) tx.value = ukDate(r.date); got.push('date'); } }
     if (r.supplier && !String(e.supplier || '').trim()) { const box = put('supplier', r.supplier); if (box) { got.push('shop'); box.dispatchEvent(new Event('change', { bubbles: true })); } }
     if (got.length) keep(e);
     say(e, got.length ? `Filled in the ${got.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Check against the receipt.` : 'Could not read this one. Type the details in.');
