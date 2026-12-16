@@ -1,4 +1,4 @@
-/* Reads a receipt photo on the phone and suggests the total, date and shop. The photo is never sent anywhere.
+/* Reads a receipt photo on the phone and suggests the total, date, shop and how it was paid. The photo is never sent anywhere.
    The reader (lib/ocr, about 7 MB) is only fetched the first time it is needed; sw.js then keeps it across releases. */
 (function () {
   const DIR = new URL('lib/ocr/', location.href).href;
@@ -21,6 +21,16 @@
     }
     return '';
   }
+  /* how it was paid, only when the receipt is clear about it; loyalty and trade cards don't count */
+  function paidIn(lines) {
+    const t = lines.join('\n').replace(/\b(club|loyalty|trade|gift|nectar|reward|points|account)\s*card\b/gi, '');
+    const is = [
+      ['Card', /\b(visa|master\s?card|maestro|amex|contactless|debit|chip\s*(and|&)\s*pin|credit\s*card|card)\b/i],
+      ['Cash', /(\bpaid\s*(by|in)?\s*cash\b|^\s*cash(\s*(paid|tendered))?\b(?!\s*(back|and|&)).*\d\.\d{2})/im],
+      ['Bank transfer', /(\bpaid\s*by\s*(bank\s*transfer|bacs)\b|\bfaster\s*payment\s*received\b)/i]
+    ].filter(x => x[1].test(t));
+    return is.length === 1 ? is[0][0] : '';
+  }
   function dateIn(text, today) {
     const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
     const iso = (y, m, d) => {
@@ -31,6 +41,7 @@
       return s <= today && s >= oldest ? s : '';
     };
     const re = /\b(\d{1,2})\s?([\/.\-])\s?(\d{1,2})\s?\2\s?(\d{4}|\d{2})\b|\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,']*(\d{4}|\d{2})\b/gi;
+    for (const m of text.matchAll(/\b(20\d\d)-(\d\d)-(\d\d)\b/g)) { const s = iso(+m[1], +m[2], +m[3]); if (s) return s; }
     for (const m of text.matchAll(re)) {
       const s = m[1] ? iso(+m[4], +m[3], +m[1]) : iso(+m[7], MON.indexOf(m[6].toLowerCase()) + 1, +m[5]);
       if (s) return s;
@@ -48,7 +59,7 @@
   }
   function parse(text, known, today) {
     const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean);
-    return { total: totalIn(lines), date: dateIn(lines.join('\n'), today), supplier: shopIn(lines, known || []) };
+    return { total: totalIn(lines), date: dateIn(lines.join('\n'), today), supplier: shopIn(lines, known || []), payBy: paidIn(lines) };
   }
 
   let lib = null, worker = null, idle = 0, queue = Promise.resolve();
