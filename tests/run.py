@@ -630,6 +630,16 @@ def run():
         ev(pg, "document.querySelector('#gate') && document.querySelector('#gate').remove(); ui.exp=expenses[0]; ui.view='expEdit'; render()")
         pg.click('[data-mn=del]'); pg.wait_for_timeout(200)
         check('receipt can be deleted', ev(pg, "expenses.length===0"))
+        # reading receipts: what is suggested from the words on a receipt
+        rd = lambda t, k=[]: pg.evaluate("a => OMBOCR.parse(a[0], a[1], '2026-12-16')", [t, k])
+        r = rd('SCREWFIX\n15/12/2026 09:14\nSUBTOTAL 70.50\nVAT 14.10\nTOTAL £84.60\nVISA 84.60')
+        check('receipt reading finds total, date and shop', r == {'total': '84.60', 'date': '2026-12-15', 'supplier': 'Screwfix'}, r)
+        r = rd('TOOLSTATION\n3 Dec 2026\nTotal Savings 4.00\nTOTAL TO PAY 72:18')
+        check('receipt total with a faint decimal point is read, savings are not', r['total'] == '72.18' and r['date'] == '2026-12-03', r)
+        r = rd('Flue kit 64.98\nSUBTOTAL 70.00\n31/02/2026\n01/01/2031')
+        check('receipt with no total line or real date is left blank', r == {'total': '', 'date': '', 'supplier': ''}, r)
+        r = rd('BOB PARTS LTD\nAmount due 1,234.50', ['Bob Parts Ltd'])
+        check('receipt reading knows a shop used before', r['supplier'] == 'Bob Parts Ltd' and r['total'] == '1234.50', r)
         check('no page errors on the receipts and ledger screens', not errs, errs)
         ctx.close()
 

@@ -146,7 +146,7 @@
     e.updated = Date.now(); saveExpenses();
     clearTimeout(syncT); syncT = setTimeout(() => syncAll(), 2500);
   }
-  function openExp(e) { ui.mnAdding = false; ui.exp = e; ui.view = 'expEdit'; render(); window.scrollTo(0, 0); }
+  function openExp(e) { ui.mnRead = null; ui.mnAdding = false; ui.exp = e; ui.view = 'expEdit'; render(); window.scrollTo(0, 0); }
   window.renderExpEdit = function (v) {
     const e = ui.exp, ph = e.photos || [], vat = settings.vatReg === 'Yes' || e.vat;
     const names = [...new Set(expenses.filter(x => !!x.inc === !!e.inc).map(x => (x.supplier || '').trim()).filter(Boolean))].sort();
@@ -170,6 +170,7 @@
       ${ph.length < MAX_PHOTOS ? `<div class="row ph-btns mnshot">
           <label class="btn grow ph-add ${ph.length ? '' : 'gold'}">📷 ${ph.length ? 'Another photo' : 'Take photo'}<input type="file" accept="image/*" capture="environment" hidden data-xphoto></label>
           <label class="btn grow ph-add">🖼 Choose photo<input type="file" accept="image/*" multiple hidden data-xphoto></label></div>` : ''}
+      <p class="small muted" id="mnRead" role="status">${ui.mnRead && ui.mnRead.id === e.id ? esc(ui.mnRead.msg) : ''}</p>
       <label class="f"><span>Total (£)</span><input data-x="total" inputmode="decimal" autocomplete="off" value="${esc(e.total || '')}" placeholder="0.00"></label>
       <div class="f"><span>What was it?</span>${seg('cat', allTypes(e.cat), 'mcats')}
         ${ui.mnAdding ? '<div class="row mnnew"><input id="mnType" maxlength="20" placeholder="e.g. Parking" autocomplete="off" autocapitalize="sentences" aria-label="Name of the new type"><button type="button" class="btn gold" data-mn="typeAdd">Add</button></div>'
@@ -190,6 +191,7 @@
       t.value = e.date; const box = t.parentNode.querySelector('.dtx'); if (box) box.value = ukDate(e.date); return;
     }
     e[k] = t.value;
+    if (k === 'date') dated.add(e);
     if (k === 'custId') { e.custName = t.value ? t.options[t.selectedIndex].text : ''; e.jobId = ''; e.jobLabel = e.custName; }
     if (k === 'jobId') { e.custId = custOf({ ...e, custId: document.querySelector('[data-x=custId]').value }); e.custName = e.custName || custList().get(e.custId) || ''; e.jobLabel = e.custId ? jobLabelFor(e) : ''; }
     if (k === 'supplier') {   // the same shop as before: fill in what it was last time, if not chosen yet
@@ -204,6 +206,27 @@
     const t = ev.target; if (!t || !t.dataset || t.dataset.x !== 'custId' || ui.view !== 'expEdit') return;
     const y = window.scrollY; render(); window.scrollTo(0, y);
   });
+
+  /* fill in what the photo shows, without ever writing over something already typed */
+  const dated = new WeakSet(), isNew = new WeakSet();   // only a new receipt still showing today's date has it replaced
+  function say(e, msg) {
+    ui.mnRead = { id: e.id, msg };
+    const p = ui.view === 'expEdit' && ui.exp === e && document.getElementById('mnRead');
+    if (p) p.textContent = msg;
+  }
+  async function readPhoto(e, file) {
+    say(e, 'Reading the receipt… you can carry on typing.');
+    let r;
+    try { r = await OMBOCR.read(file, [...new Set(expenses.filter(x => !x.inc && x.id !== e.id).map(x => (x.supplier || '').trim()).filter(Boolean))], todayISO()); }
+    catch (x) { say(e, navigator.onLine ? 'Could not read this one. Type the details in.' : 'No signal, so the receipt was not read. Type the details in.'); return; }
+    if (ui.view !== 'expEdit' || ui.exp !== e || locked()) return;   // he has moved on, so leave the receipt as he saved it
+    const got = [], put = (k, v) => { const box = document.querySelector(`[data-x=${k}]`); if (!box) return; e[k] = v; box.value = v; return box; };
+    if (r.total && !String(e.total || '').trim() && put('total', r.total)) got.push('total');
+    if (r.date && !dated.has(e) && isNew.has(e) && !document.activeElement.matches('.dtx')) { const box = put('date', r.date); if (box) { const tx = box.parentNode.querySelector('.dtx'); if (tx) tx.value = ukDate(r.date); got.push('date'); } }
+    if (r.supplier && !String(e.supplier || '').trim()) { const box = put('supplier', r.supplier); if (box) { got.push('shop'); box.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (got.length) keep(e);
+    say(e, got.length ? `Filled in the ${got.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Check against the receipt.` : 'Could not read this one. Type the details in.');
+  }
 
   /* receipts need to stay readable, so they are kept a little larger than fault photos */
   function shrink(file) {
@@ -223,11 +246,13 @@
     const t = ev.target; if (!t || !t.matches || !t.matches('input[data-xphoto]') || !t.files.length) return;
     if (locked()) return;
     const e = ui.exp, files = Array.from(t.files); e.photos = e.photos || [];
+    let first = null;
     for (const f of files) {
       if (e.photos.length >= MAX_PHOTOS) break;
-      try { const o = await shrink(f), id = 'rc' + uid(); await PH.put(id, o); e.photos.push(id); } catch (x) { toast('That photo could not be read'); }
+      try { const o = await shrink(f), id = 'rc' + uid(); await PH.put(id, o); e.photos.push(id); first = first || f; } catch (x) { toast('That photo could not be read'); }
     }
     keep(e); if (ui.view === 'expEdit' && ui.exp === e) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    if (first && !e.inc && (!String(e.total || '').trim() || !String(e.supplier || '').trim())) readPhoto(e, first);
   });
 
   function zoom(src) {
@@ -497,7 +522,7 @@
     const a = b.dataset.mn;
     if (!['add', 'addIn', 'open', 'prev', 'next', 'mode', 'send', 'accP', 'print', 'zoom', 'pick', 'photoRm', 'done', 'del', 'typeNew', 'typeAdd', 'typeRm', 'show'].includes(a)) return;   // the manuals tool uses data-mn too
     ev.stopImmediatePropagation();
-    if (a === 'add') { if (!locked()) openExp({ id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
+    if (a === 'add') { if (!locked()) { const n = { id: uid(), date: todayISO(), supplier: '', total: '', vat: '', cat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }; isNew.add(n); openExp(n); } }
     else if (a === 'addIn') { if (!locked()) openExp({ id: uid(), inc: true, date: todayISO(), supplier: '', total: '', vat: '', payBy: '', jobId: '', jobLabel: '', photos: [], created: Date.now(), updated: Date.now() }); }
     else if (a === 'open') { const e = expenses.find(x => x.id === b.dataset.id); if (e) openExp(e); }
     else if (a === 'prev' || a === 'next') { const d = a === 'prev' ? -1 : 1; if (byYear()) ui.mnYear = year() + d; else ui.mnMonth = shiftMonth(month(), d); render(); }

@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v349', items: ['Receipts: take a photo and the app tries to fill in the total, date and shop. Check them before you save. The photo is read on your phone. It needs a signal the first time.'] },
   { v: 'v348', items: ['First time in the app: the Install this app box now waits until the welcome tour is finished.'] },
   { v: 'v347', items: ['Light mode: gold text and icons are now darker and easier to read.'] },
   { v: 'v346', items: ['New now has Other job: it starts the timer straight away. Stop it from the Today screen, then add who it was and invoice it.'] },

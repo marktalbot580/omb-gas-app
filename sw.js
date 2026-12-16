@@ -1,6 +1,8 @@
 // Offline cache so the form still opens with no signal on site.
 const CACHE = 'omb-gas-v348';
-const FILES = ['./', 'index.html', 'theme.js', 'style.css', 'app.js', 'store.js', 'cal.js', 'diary.js', 'search.js', 'boilertol.js', 'tour.js', 'today.js', 'register.js', 'history.js', 'followup.js', 'commonfaults.js', 'desktop.js', 'suggest.js', 'dashboard.js', 'money.js', 'timing.js', 'nav.js', 'data-tools.js', 'zip-backup.js', 'lib/fflate.min.js', 'addr.js', 'help.js', 'reminders.js', 'pdf-lazy.js', 'tools-oil.js', 'tools-manuals.js', 'tools-boilerinfo.js', 'tools.js', 'changelog.js', 'leg-config.js', 'svc-config.js', 'ac-config.js', 'oil-config.js', 'oform-config.js', 'pdf-oil.js', 'comm-config.js', 'quote-config.js', 'lib/xlsx.core.min.js', 'pdf-quote.js', 'sample.js', 'pdf-comm.js', 'warn-config.js', 'pdf.js', 'pdf-leg.js', 'pdf-svc.js', 'pdf-ac.js', 'pdf-warn.js', 'pdf-inv.js', 'pdf-stmt.js', 'pdf-tools.js', 'photos.js', 'config.js', 'cloud.js', 'manifest.json',
+/* the receipt reader is big and rarely changes, so it is fetched only when first used and kept from one release to the next (rename if lib/ocr changes) */
+const OCR = 'omb-ocr-1';
+const FILES = ['./', 'index.html', 'theme.js', 'style.css', 'app.js', 'store.js', 'cal.js', 'diary.js', 'search.js', 'boilertol.js', 'tour.js', 'today.js', 'register.js', 'history.js', 'followup.js', 'commonfaults.js', 'desktop.js', 'suggest.js', 'dashboard.js', 'ocr.js', 'money.js', 'timing.js', 'nav.js', 'data-tools.js', 'zip-backup.js', 'lib/fflate.min.js', 'addr.js', 'help.js', 'reminders.js', 'pdf-lazy.js', 'tools-oil.js', 'tools-manuals.js', 'tools-boilerinfo.js', 'tools.js', 'changelog.js', 'leg-config.js', 'svc-config.js', 'ac-config.js', 'oil-config.js', 'oform-config.js', 'pdf-oil.js', 'comm-config.js', 'quote-config.js', 'lib/xlsx.core.min.js', 'pdf-quote.js', 'sample.js', 'pdf-comm.js', 'warn-config.js', 'pdf.js', 'pdf-leg.js', 'pdf-svc.js', 'pdf-ac.js', 'pdf-warn.js', 'pdf-inv.js', 'pdf-stmt.js', 'pdf-tools.js', 'photos.js', 'config.js', 'cloud.js', 'manifest.json',
   'gassafe.png', 'icon-192.png', 'icon-512.png', 'logo.svg', 'fonts/bricolage-grotesque-latin-800-normal.woff2', 'fonts/bricolage-grotesque-latin-700-normal.woff2', 'fonts/instrument-sans-latin-400-normal.woff2', 'fonts/instrument-sans-latin-600-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'lib/jspdf.umd.min.js'];
 
 self.addEventListener('install', e => {
@@ -9,7 +11,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== OCR).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
@@ -18,7 +20,7 @@ self.addEventListener('fetch', e => {
   /* the app opens from the copy on the phone, so it starts at once even on a poor signal; a new release is fetched in the background
      (the service worker file itself is checked on every launch) and is used from the next launch */
   e.respondWith(caches.match(req, { ignoreSearch: false }).then(hit => hit || fetch(req).then(res => {
-    if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(req.url.includes('/lib/ocr/') ? OCR : CACHE).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match('index.html'))));
+  }).catch(() => req.url.includes('/lib/ocr/') ? Response.error() : caches.match('index.html'))));
 });
