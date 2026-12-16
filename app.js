@@ -922,7 +922,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v347';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v348';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -978,6 +978,7 @@ function instPopShow() {
   if (isStandalone() || LS.get('omb_noinstall', false) || +LS.get('omb_instsnooze', 0) > Date.now()) return;
   if (document.getElementById('gate')) return;                 // wait until they are past the log-in screen
   if (ui.view !== 'home') return;                              // only on the Services screen, never over a form
+  if (document.getElementById('tourBox') || !settings.tourDone) return;   // the welcome tour goes first
   let p = document.getElementById('instPop');
   if (!p) { p = document.createElement('div'); p.id = 'instPop'; document.body.appendChild(p); }
   p.innerHTML = instPopHtml();

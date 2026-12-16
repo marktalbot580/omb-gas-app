@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v348', items: ['First time in the app: the Install this app box now waits until the welcome tour is finished.'] },
   { v: 'v347', items: ['Light mode: gold text and icons are now darker and easier to read.'] },
   { v: 'v346', items: ['New now has Other job: it starts the timer straight away. Stop it from the Today screen, then add who it was and invoice it.'] },
   { v: 'v345', items: ['Forms: bigger Back and Next buttons.', 'Today: the welcome list is now one line, so your next job stays on screen.', 'Customer page: Call and Navigate appear once, and the tabs fit on one row.'] },
