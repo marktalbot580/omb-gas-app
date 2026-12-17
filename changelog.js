@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v353', items: ['Gas pipe sizing: new Several appliances option. Enter each pipe section and appliance, and it works out the sizes and shows the worst route. Natural gas only.'] },
   { v: 'v352', items: ['Gas pipe sizing: table now goes to 30 m, with a warning past that or if the allowed drop is set above 1 mbar.', 'Heat loss no longer fills in the pipe sizing kW box. Enter the appliance input instead.', '35 mm tee allowances are slightly longer.'] },
   { v: 'v351', items: ['Gas pipe sizing: now choose Net kW, Gross kW or Gas rate. A net kW figure is now converted properly, so the gas rate and pressure drop come out higher than before. Check any sizes you worked out earlier that were close to the limit.'] },
   { v: 'v350', items: ['Receipts: Paid by (card or cash) is now filled in from the photo when the receipt shows it. Check it before you save.'] },

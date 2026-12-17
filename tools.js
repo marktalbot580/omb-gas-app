@@ -26,6 +26,9 @@ function tlPull(tool) {
   if (tool === 'pipe') {
     const g = gasCalc(calcState('tool-gas')), gSig = g ? 'g' + g.net.toFixed(1) : '';
     if (g && gSig !== TL.pulled.gas) { TL.pulled.gas = gSig; TL.pipe.kw = g.net.toFixed(1); TL.pipe.basis = 'net'; TL.used.pipe = 1; TL.note.pipe = 'Heat input filled in from the gas rate result (' + g.net.toFixed(1) + ' kW net). Change it if you need to.'; }
+  } else if (tool === 'iv' && mpGet().on) {
+    const c = mpCalc(), sig = c.err || !c.ok ? '' : c.sections.map(s => s.size + ':' + s.len).join('|');
+    if (sig && sig !== TL.pulled.run) { TL.pulled.run = sig; TL.iv.runs = c.sections.map(s => ({ pipe: IVIDS[s.size], len: String(s.len), v: '' })); TL.note.iv = 'Pipe runs filled in from pipe sizing (' + c.sections.length + ' sections).'; }
   } else if (tool === 'iv') {
     const c = pipeCalc(), sig = c && c.best ? TL.pipe.len + '|' + c.best.n : '';
     if (sig && sig !== TL.pulled.run) {
@@ -170,7 +173,9 @@ function pipeView() {
   const p = TL.pipe, f = p.f, inp = (k, label, ph, extra = '') => `<div class="grow f"><span>${label}</span><input data-tl-in="pipe.${k}" type="text" inputmode="decimal" value="${esc(p[k])}" ${ph ? `placeholder="${ph}"` : ''} autocomplete="off" ${extra}></div>`;
   const fit = (k, label) => `<div class="grow f"><span>${label}</span><input data-tl-in="pipe.f.${k}" type="text" inputmode="numeric" value="${esc(f[k])}" autocomplete="off"></div>`;
   tlPull('pipe');
-  return `<h1>Gas pipe sizing</h1>${sameBox()}${noteBox('pipe')}
+  const many = mpGet().on, head = `<h1>Gas pipe sizing</h1>${sameBox()}<div class="seg" style="margin-bottom:12px">${[['one', 'One run', !many], ['many', 'Several appliances', many]].map(([k, l, on]) => `<button type="button" class="${on ? 'on' : ''}" data-tl="pipeMode" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (many) return head + mpView() + workBtn() + `<p class="small muted">A guide only. Net kW is multiplied by 1.11 to give gross, and gross kW is divided by 10.76 to give the gas rate (38.76 MJ/m³). Capacities come from the published BS 6891 copper pipe table, interpolated between lengths. Always check the sizes against BS 6891 / IGEM/UP/2 and the appliance maker's instructions. The 35 mm figures and all fitting lengths are estimated.</p>`;
+  return head + `${noteBox('pipe')}
     <p class="small muted" style="margin-top:0">Copper pipe, natural gas. Add up the total for everything the pipe feeds and the longest run to it.</p>
     <div class="card">
       <div class="f"><span>What figure do you have?</span><div class="seg">${[['net', 'Net kW'], ['gross', 'Gross kW'], ['rate', 'Gas rate m³/h']].map(([k, l]) => `<button type="button" class="${pipeBasisOf(p) === k ? 'on' : ''}" data-tl="pipeBasis" data-v="${k}">${l}</button>`).join('')}</div></div>
@@ -347,7 +352,8 @@ function tlSections() {
   const gs = calcState('tool-gas'), g = gasCalc(gs);
   if (g) out.push({ id: 'gas', title: 'Gas rate (meter test)', items: [{ t: 'kv', bold: ['Heat input, net'], rows: [['Meter', gs.unit === 'ft³' ? 'Imperial (ft³)' : 'Metric (m³)'], ['Volume used', (calcVol(gs) ?? '–') + ' ' + gs.unit], ['Time taken', gs.secs + ' (' + f2(calcSecs(gs.secs), 1) + ' s)'], ['Calorific value', gs.cv + ' MJ/m³'], ['Gas rate', f2(g.m3h, 3) + ' m³/h'], ['Heat input, gross', f2(g.gross, 1) + ' kW'], ['Heat input, net', f2(g.net, 1) + ' kW']] }] });
   /* pipe sizing */
-  const pc = pipeCalc();
+  const many = mpGet().on, pc = !many && pipeCalc();
+  if (many && TL.used.pipe) { const sec = mpReport(); if (sec) out.push(sec); }
   if (pc && TL.used.pipe) { const p = TL.pipe; out.push({ id: 'pipe', title: 'Gas pipe sizing', items: [
     { t: 'kv', rows: [...(pc.basis === 'rate' ? [] : [['Heat input (' + pc.basis + ')', f2(pc.kw, 1) + ' kW']]), ['Gas rate needed', f2(pc.flow, 2) + ' m³/h'], ['Pipe length', p.len + ' m'], ['Fittings', `${p.f.b90 || 0} × 90° bend, ${p.f.e90 || 0} × 90° elbow, ${p.f.b45 || 0} × 45° bend, ${p.f.tin || 0} × tee in, ${p.f.tout || 0} × tee out`], ['Allowed pressure drop', f2(pc.dpMax, 1) + ' mbar'], ['Smallest pipe that works', pc.best ? pc.best.n : 'None of the sizes listed']], bold: ['Smallest pipe that works'] },
     { t: 'table', head: ['Pipe', 'Run + fittings', 'Capacity', 'Drop at your flow', 'Result'], w: [30, 26, 28, 34, 24], a: ['l', 'r', 'r', 'r', 'l'], rows: pc.rows.map(r => [r.n, f2(r.eqL, 1) + ' m', f2(r.cap, 2) + ' m³/h', f2(r.drop, 2) + ' mbar', r.ok ? 'Big enough' : 'Too small']) },
@@ -492,6 +498,7 @@ function toolsForCustomer(c) {
 /* ---------- events (kept separate from the main app handlers) ---------- */
 function tlSet(path, val) {
   if (/^(pipe|heat)\./.test(path)) TL.used[path.split('.')[0]] = 1;
+  if (path.startsWith('multi.')) TL.used.pipe = 1;
   if (path.startsWith('ot.')) { const sg = path.split('.')[1]; TL.used[sg === 'opipe' ? 'opipe' : 'o' + sg] = 1; }
   const k = path.split('.'); let o = TL; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; o[k[k.length - 1]] = val; tlSave();
 }
@@ -534,6 +541,7 @@ document.addEventListener('input', e => {
   if (p.startsWith('prop.')) return;
   if (p.startsWith('ot.')) { const el = document.getElementById('tlOtRes'); if (el && OT_RES[ui.tool]) el.innerHTML = OT_RES[ui.tool](); }
   else if (p.startsWith('pipe.')) { const el = document.getElementById('tlPipeRes'); if (el) el.innerHTML = pipeResHtml(); }
+  else if (p.startsWith('multi.')) { const el = document.getElementById('tlMultiRes'); if (el) el.innerHTML = mpResHtml(); }
   else if (p.startsWith('iv.')) { const el = document.getElementById('tlIvRes'); if (el) el.innerHTML = ivResHtml(); }
   else if (p.startsWith('heat.')) {
     const m = p.match(/^heat\.rooms\.(\d+)\./);

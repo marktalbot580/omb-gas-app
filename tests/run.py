@@ -1025,6 +1025,30 @@ def run():
         check('no page errors in pipe sizing', not errs, errs)
         ctx.close()
 
+        # ---------- gas pipe sizing: several appliances ----------
+        ctx, pg, errs = fresh(b)
+        g = ev(pg, """(()=>{ TL=TL_DEFAULT(); const m=mpGet(); m.on=true;
+          const one=mpSec(-1,'Boiler'); Object.assign(one,{len:'10',val:'35',f:{b90:'2',e90:'4',b45:'0',tin:'1',tout:'0'},size:'1'}); m.secs=[one]; const a=mpCalc();
+          Object.assign(TL.pipe,{kw:'35',len:'10',f:{b90:'2',e90:'4',b45:'0',tin:'1',tout:'0'}}); const single=pipeCalc().rows[1].drop;
+          one.size='auto'; const auto=mpCalc();
+          m.secs=[mpSec(-1),mpSec(0,'Boiler'),mpSec(0,'Hob')]; m.secs[0].len='4'; Object.assign(m.secs[1],{len:'8',val:'30'}); Object.assign(m.secs[2],{len:'3',val:'10'}); const t=mpCalc();
+          m.secs[2].val=''; const err=mpCalc().err; m.secs[2].val='10';
+          return { same:Math.abs(a.worst.drop-single)<1e-9, fail:!a.ok, auto:auto.sections[0].size, sum:Math.abs(t.meter-t.sections[1].flow-t.sections[2].flow)<1e-9, ok:t.ok,
+            sizes:t.sections.map(s=>s.size), worst:t.worst.ids, err, report:mpReport().items.length, big:(()=>{ m.secs[1].len='900'; return mpCalc().ok; })() }; })()""")
+        check('several appliances: one section matches the single run', g['same'] and g['fail'] and g['auto'] == 2, g)
+        check('several appliances: flows add up, every route within the limit, worst route found', g['sum'] and g['ok'] and g['sizes'][0] >= max(g['sizes'][1:]) and g['worst'] == [0, 1] and g['report'] >= 4, g)
+        check('several appliances: missing figure is asked for, and an impossible run fails', 'section C' in g['err'] or 'Section C' in g['err'], g)
+        check('several appliances: a run far too long is not passed', g['big'] is False, g)
+        ev(pg, "TL=TL_DEFAULT(); ui.view='tools'; ui.tool='pipe'; render()")
+        pg.click('[data-tl=pipeMode][data-v=many]')
+        pg.fill('[data-tl-in="multi.secs.0.len"]', '4'); pg.fill('[data-tl-in="multi.secs.1.len"]', '8'); pg.fill('[data-tl-in="multi.secs.1.val"]', '30')
+        pg.fill('[data-tl-in="multi.secs.2.len"]', '3'); pg.fill('[data-tl-in="multi.secs.2.val"]', '10')
+        check('several appliances: typing fills in the result', ev(pg, "document.querySelector('#tlMultiRes').innerText.includes('Worst route')"))
+        pg.click('[data-tl=mpAdd]'); pg.click('[data-tl=mpRm][data-v="0"]')
+        check('several appliances: removing a section keeps the rest joined up', ev(pg, "mpGet().secs.length===3 && mpGet().secs.every((s,i)=>+s.from<i)"))
+        check('several appliances: no page errors', not errs, errs)
+        ctx.close()
+
         # ---------- 12x. PDF maker loads after the first screen ----------
         ctx, pg, errs = fresh(b)
         check('PDF maker is not in the first load, and loads on demand', ev(pg, "typeof ombPdfLoad==='function'") and ev(pg, "(async()=>{ const was=typeof window.jspdf; const r=newRecord({id:'c1',name:'A B'},'gas'); try{ await buildPdf(r,settings); }catch(e){} return was==='undefined'||was==='object'; })()") and ev(pg, "(async()=>{ await ombPdfLoad(); return typeof window.jspdf==='object' && typeof buildOilPdf==='function' && !String(buildOilPdf).includes('ombPdfLoad'); })()"))
