@@ -48,7 +48,7 @@ const HELP = [
 <p><b>Gas tightness test</b> has its own timer. Enter the start pressure, start the timer, and the time and result fill in for you. You can also type them in.</p>` },
 
   { t: 'Tools', k: 'tools calculator gas rate pipe sizing heat loss radiator tightness test volume report pdf hide',
-    h: `<p>Tap <b>Tools</b> at the bottom for the calculators: gas rate, gas pipe sizing, tightness test volume (IGEM/UP/1B Edition 4) and room-by-room heat loss with radiator sizes.</p><p>For a boiler and a hob or fire on the same pipework, choose <b>Several appliances</b> in gas pipe sizing. Split the pipework into sections at each tee.</p><p>There is also a <b>unit converter</b> and a <b>combi hot water check</b>.</p>
+    h: `<p>Tap <b>Tools</b> at the bottom for the calculators: gas rate, gas pipe sizing, tightness test volume (IGEM/UP/1B Edition 4) and room-by-room heat loss with radiator sizes.</p><p>For a boiler and a hob or fire on the same pipework, choose <b>Several appliances</b> in gas pipe sizing. Split the pipework into sections at each tee.</p><p>There is also a <b>unit converter</b>, a <b>combi hot water check</b> and an <b>expansion vessel size</b> calculator.</p>
 <ul><li>Tap the heart to pin a calculator to the top. The ones you use most move up.</li>
 <li>Tick <b>Same property</b> and results carry from one calculator to the next.</li>
 <li><b>Show workings out</b> explains each step of the sums.</li>

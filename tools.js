@@ -458,7 +458,7 @@ function renderTools(v) {
     v.innerHTML = ivView() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else if (typeof OT_VIEW !== 'undefined' && OT_VIEW[t]) {
     v.innerHTML = OT_VIEW[t]() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
-  } else if (t === 'conv' || t === 'combi') {
+  } else if (QK_TOOLS.some(x => x[0] === t)) {
     v.innerHTML = qkView(t) + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else if (t === 'binfo') {
     v.innerHTML = biView() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
