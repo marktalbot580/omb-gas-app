@@ -1005,6 +1005,20 @@ def run():
         check('no page errors with the oil tools', not errs, errs)
         ctx.close()
 
+        # ---------- gas pipe sizing: net, gross or gas rate ----------
+        ctx, pg, errs = fresh(b)
+        g = ev(pg, """(()=>{ const set=(o)=>{ TL=TL_DEFAULT(); Object.assign(TL.pipe,o); return pipeCalc(); };
+          const job={len:'10', f:{b90:'2',e90:'4',b45:'0',tin:'1',tout:'0'}};
+          const n=set({...job,kw:'35',basis:'net'}), gr=set({...job,kw:'38.85',basis:'gross'}), m=set({...job,rate:'3.61',basis:'rate'});
+          return { n:+n.flow.toFixed(2), gr:+gr.flow.toFixed(2), m:m.flow, best:n.best.n, drop:+n.rows[1].drop.toFixed(2), empty:set({basis:'rate'}) }; })()""")
+        check('pipe sizing: net is converted to gross before the gas rate', g['n'] == 3.61 and g['gr'] == 3.61 and g['m'] == 3.61 and g['empty'] is None, g)
+        check('pipe sizing: 35 kW net on a 10 m run no longer passes 22 mm', g['best'] == '28 mm copper' and g['drop'] > 1, g)
+        ev(pg, "TL=TL_DEFAULT(); TL.work=true; ui.view='tools'; ui.tool='pipe'; render()")
+        pg.click('[data-tl=pipeBasis][data-v=rate]'); pg.fill('[data-tl-in="pipe.rate"]', '2.512')
+        check('pipe sizing: gas rate can be typed in', ev(pg, "pipeCalc().flow===2.512 && document.querySelector('#tlPipeRes').innerText.includes('Gas rate as typed')"))
+        check('no page errors in pipe sizing', not errs, errs)
+        ctx.close()
+
         # ---------- 12x. PDF maker loads after the first screen ----------
         ctx, pg, errs = fresh(b)
         check('PDF maker is not in the first load, and loads on demand', ev(pg, "typeof ombPdfLoad==='function'") and ev(pg, "(async()=>{ const was=typeof window.jspdf; const r=newRecord({id:'c1',name:'A B'},'gas'); try{ await buildPdf(r,settings); }catch(e){} return was==='undefined'||was==='object'; })()") and ev(pg, "(async()=>{ await ombPdfLoad(); return typeof window.jspdf==='object' && typeof buildOilPdf==='function' && !String(buildOilPdf).includes('ombPdfLoad'); })()"))
