@@ -7,6 +7,7 @@ Every check prints PASS/FAIL; the exit code is 1 if anything failed.
 import json, re, sys
 from playwright.sync_api import sync_playwright
 
+import os
 URL = 'http://localhost:8765/'
 results = []
 
@@ -546,7 +547,7 @@ def run():
         check('add receipt screen opens with a Back button', ev(pg, "ui.view==='expEdit' && !!document.querySelector('.fgback')"))
         pg.click('[data-mn=done]')
         check('a receipt with no total is not saved', ev(pg, "ui.view==='expEdit' && expenses.length===0"))
-        pg.set_input_files('input[data-xphoto] >> nth=1', '/tmp/receipt.jpg'); pg.wait_for_timeout(500)
+        pg.set_input_files('input[data-xphoto] >> nth=1', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'receipt.jpg')); pg.wait_for_timeout(500)
         check('photo is attached to the receipt', ev(pg, "expenses.length===1 && expenses[0].photos.length===1"))
         pg.fill('[data-x=total]', '84.60'); pg.click('[data-mn=pick][data-v=Materials]'); pg.fill('[data-x=supplier]', 'Plumbing merchant')
         pg.click('[data-mn=typeNew]'); pg.fill('#mnType', 'parking'); pg.click('[data-mn=typeAdd]')
@@ -645,14 +646,14 @@ def run():
         check('loyalty cards, cashier and cashback are not taken as payment', pb('CLUBCARD points 4\nCashier: Sam\nCASHBACK 0.00') == '')
         ev(pg, "window.__read = OMBOCR.read; OMBOCR.read = async () => ({ total: '9.00', date: '', supplier: '', payBy: 'Card' })")
         ev(pg, "ui.view='invoices';ui.invTab='exp';render()"); pg.click('[data-mn=add]')
-        pg.set_input_files('input[data-xphoto] >> nth=1', '/tmp/receipt.jpg'); pg.wait_for_timeout(700)
+        pg.set_input_files('input[data-xphoto] >> nth=1', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'receipt.jpg')); pg.wait_for_timeout(700)
         got = ev(pg, "[ui.exp.payBy, [...document.querySelectorAll('[data-k=payBy].on')].map(b => b.dataset.v).join()]")
         check('payment read from the photo lights up the Paid by button', got == ['Card', 'Card'], got)
         ev(pg, "expenses.shift(); saveExpenses(); OMBOCR.read = window.__read; ui.view='invoices'; render()")
         # a date read from the photo must show in the box, not only be saved
         ev(pg, "window.__read = OMBOCR.read; OMBOCR.read = async () => ({ total: '12.00', date: '2026-01-05', supplier: '' })")
         ev(pg, "ui.view='invoices';ui.invTab='exp';render()"); pg.click('[data-mn=add]')
-        pg.set_input_files('input[data-xphoto] >> nth=1', '/tmp/receipt.jpg'); pg.wait_for_timeout(700)
+        pg.set_input_files('input[data-xphoto] >> nth=1', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'receipt.jpg')); pg.wait_for_timeout(700)
         got = ev(pg, "[ui.exp.date, document.querySelector('.dtx').value]")
         check('date read from the photo shows in the date box', got == ['2026-01-05', '05/01/2026'], got)
         ev(pg, "expenses.shift(); saveExpenses(); OMBOCR.read = window.__read; ui.view='invoices'; render()")
@@ -1016,6 +1017,11 @@ def run():
         ev(pg, "TL=TL_DEFAULT(); TL.work=true; ui.view='tools'; ui.tool='pipe'; render()")
         pg.click('[data-tl=pipeBasis][data-v=rate]'); pg.fill('[data-tl-in="pipe.rate"]', '2.512')
         check('pipe sizing: gas rate can be typed in', ev(pg, "pipeCalc().flow===2.512 && document.querySelector('#tlPipeRes').innerText.includes('Gas rate as typed')"))
+        w = ev(pg, """(()=>{ const set=o=>{ TL=TL_DEFAULT(); Object.assign(TL.pipe,o); return pipeWarnings(pipeCalc()).length; };
+          return [set({len:'10'}), set({len:'10',dp:'2'}), set({len:'40'}), pipeQ1(13.6,30), +pipeQ1(13.6,60).toFixed(3), pipeQ1(20.2,25)]; })()""")
+        check('pipe sizing: table to 30 m, warnings past it and above 1 mbar', w == [0, 1, 1, 0.88, 0.622, 2.5], w)
+        h = ev(pg, """(()=>{ TL=TL_DEFAULT(); TL.prop.same=true; const r=newRoom(); Object.assign(r,{l:'5',w:'4',h:'2.4',ext:'9'}); TL.heat.rooms=[r]; const tot=heatSums().tot; tlPull('pipe'); return [tot>0, TL.pipe.kw]; })()""")
+        check('pipe sizing: heat loss is not carried in as the heat input', h == [True, '24'], h)
         check('no page errors in pipe sizing', not errs, errs)
         ctx.close()
 

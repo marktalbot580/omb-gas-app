@@ -24,9 +24,8 @@ const IVIDS = ['cu15', 'cu22', 'cu28', 'cu35'];
 function tlPull(tool) {
   if (!TL.prop.same) return;
   if (tool === 'pipe') {
-    const g = gasCalc(calcState('tool-gas')), gSig = g ? 'g' + g.net.toFixed(1) : '', hs = heatSums(), hSig = hs.tot > 0 ? 'h' + Math.round(hs.tot) : '';
+    const g = gasCalc(calcState('tool-gas')), gSig = g ? 'g' + g.net.toFixed(1) : '';
     if (g && gSig !== TL.pulled.gas) { TL.pulled.gas = gSig; TL.pipe.kw = g.net.toFixed(1); TL.pipe.basis = 'net'; TL.used.pipe = 1; TL.note.pipe = 'Heat input filled in from the gas rate result (' + g.net.toFixed(1) + ' kW net). Change it if you need to.'; }
-    else if (hSig && hSig !== TL.pulled.heat) { TL.pulled.heat = hSig; TL.pipe.kw = (hs.tot / 1000).toFixed(1); TL.pipe.basis = 'net'; TL.used.pipe = 1; TL.note.pipe = 'Heat input filled in from the heat loss (' + (hs.tot / 1000).toFixed(1) + ' kW). Change it to the boiler or appliance input if you need to.'; }
   } else if (tool === 'iv') {
     const c = pipeCalc(), sig = c && c.best ? TL.pipe.len + '|' + c.best.n : '';
     if (sig && sig !== TL.pulled.run) {
@@ -104,18 +103,18 @@ const PIPES = [
   { n: '15 mm copper', d: 13.6, eq: { b45: 0.15, b90: 0.20, e90: 0.40, tin: 0.75, tout: 1.20 } },
   { n: '22 mm copper', d: 20.2, eq: { b45: 0.20, b90: 0.30, e90: 0.60, tin: 1.20, tout: 1.80 } },
   { n: '28 mm copper', d: 26.2, eq: { b45: 0.25, b90: 0.40, e90: 0.80, tin: 1.50, tout: 2.30 } },
-  { n: '35 mm copper', d: 32.6, eq: { b45: 0.30, b90: 0.50, e90: 1.00, tin: 1.90, tout: 2.90 } }
+  { n: '35 mm copper', d: 32.6, eq: { b45: 0.30, b90: 0.50, e90: 1.00, tin: 2.00, tout: 3.00 } }
 ];
 /* BS 6891 capacity table: flow (m3/h of natural gas) a copper pipe carries with a 1 mbar drop, by length.
    15 mm figures are the published ones; 22 mm and 28 mm are the published copper table (0.6 relative density).
    35 mm is estimated from 28 mm. Between and beyond the listed lengths the figures are interpolated on a log-log line.
    For other pressure drops the flow goes with the square root of the drop. */
-const PIPE_L = [3, 6, 9, 12, 15, 20];
+const PIPE_L = [3, 6, 9, 12, 15, 20, 25, 30];
 const PIPE_Q = {
-  13.6: [2.9, 1.9, 1.5, 1.3, 1.1, 0.95],
-  20.2: [8.7, 5.8, 4.6, 3.9, 3.4, 2.9],
-  26.2: [18, 12, 9.4, 8.0, 7.0, 5.9],
-  32.6: [32, 21.2, 16.6, 14.2, 12.4, 10.4]
+  13.6: [2.9, 1.9, 1.5, 1.3, 1.1, 0.95, 0.92, 0.88],
+  20.2: [8.7, 5.8, 4.6, 3.9, 3.4, 2.9, 2.5, 2.3],
+  26.2: [18, 12, 9.4, 8.0, 7.0, 5.9, 5.2, 4.7],
+  32.6: [32, 21.2, 16.6, 14.2, 12.4, 10.4, 9.2, 8.3]
 };
 /* Natural gas. kW to m3/h uses the gross calorific value, 38.76 MJ/m3 (10.76 kW per m3/h). A net figure is turned into gross first (x 1.11).
    A maker's gas rate in m3/h is used as typed. */
@@ -123,6 +122,7 @@ const KW_PER_M3H = 10.76, NET_TO_GROSS = 1.11;
 const pipeBasisOf = p => p.basis === 'gross' || p.basis === 'rate' ? p.basis : 'net';
 function pipeQ1(dmm, L) {                  // m3/h at 1 mbar over length L
   const q = PIPE_Q[dmm], n = PIPE_L.length; let i = 0;
+  if (L > PIPE_L[n - 1]) return q[n - 1] * Math.sqrt(PIPE_L[n - 1] / L);   // past the table: square root rule, which does not flatter the pipe
   while (i < n - 2 && L > PIPE_L[i + 1]) i++;
   const sl = Math.log(q[i + 1] / q[i]) / Math.log(PIPE_L[i + 1] / PIPE_L[i]);
   return q[i] * Math.pow(L / PIPE_L[i], sl);
@@ -153,9 +153,12 @@ function pipeCalc() {
   }
   return { flow, kw, gross, basis, len, dpMax, rows, steps, best: rows.find(r => r.ok) };
 }
+const pipeWarnings = c => [
+  ...(c.dpMax > 1 ? ['The allowed pressure drop is set above 1 mbar, the usual limit for natural gas. Check this before relying on the result.'] : []),
+  ...(c.rows.some(r => r.eqL > PIPE_L[PIPE_L.length - 1]) ? ['Run plus fittings is over 30 m, past the end of the table. These figures are an estimate.'] : [])];
 function pipeResHtml() {
   const c = pipeCalc(); if (!c) return `<p class="muted">Enter the ${pipeBasisOf(TL.pipe) === 'rate' ? 'gas rate' : 'heat input'} and the pipe length.</p>`;
-  return `<div class="row sp" style="margin-bottom:6px"><span>Gas rate needed</span><b>${tlFmt(c.flow, 2)} m³/h</b></div>
+  return `${pipeWarnings(c).map(w => `<div class="notice err" style="margin:0 0 10px">${w}</div>`).join('')}<div class="row sp" style="margin-bottom:6px"><span>Gas rate needed</span><b>${tlFmt(c.flow, 2)} m³/h</b></div>
     ${c.basis === 'rate' ? '' : `<div class="row sp" style="margin-bottom:10px"><span class="muted">Heat input (${c.basis})</span><span>${tlFmt(c.kw, 1)} kW</span></div>`}
     ${c.rows.map(r => `<div class="tlrow ${r.ok ? 'ok' : 'no'} ${c === c && c.best === r ? 'best' : ''}">
       <div class="row sp"><b>${esc(r.n)}</b><span>${r.ok ? '&#10003; big enough' : '&#10007; too small'}</span></div>
@@ -349,6 +352,7 @@ function tlSections() {
     { t: 'kv', rows: [...(pc.basis === 'rate' ? [] : [['Heat input (' + pc.basis + ')', f2(pc.kw, 1) + ' kW']]), ['Gas rate needed', f2(pc.flow, 2) + ' m³/h'], ['Pipe length', p.len + ' m'], ['Fittings', `${p.f.b90 || 0} × 90° bend, ${p.f.e90 || 0} × 90° elbow, ${p.f.b45 || 0} × 45° bend, ${p.f.tin || 0} × tee in, ${p.f.tout || 0} × tee out`], ['Allowed pressure drop', f2(pc.dpMax, 1) + ' mbar'], ['Smallest pipe that works', pc.best ? pc.best.n : 'None of the sizes listed']], bold: ['Smallest pipe that works'] },
     { t: 'table', head: ['Pipe', 'Run + fittings', 'Capacity', 'Drop at your flow', 'Result'], w: [30, 26, 28, 34, 24], a: ['l', 'r', 'r', 'r', 'l'], rows: pc.rows.map(r => [r.n, f2(r.eqL, 1) + ' m', f2(r.cap, 2) + ' m³/h', f2(r.drop, 2) + ' mbar', r.ok ? 'Big enough' : 'Too small']) },
     ...(pc.steps.length ? [{ t: 'table', head: ['Step down to save pipe', 'Bigger pipe, nearest the meter', 'Then, for the rest'], w: [34, 46, 46], a: ['l', 'r', 'r'], rows: pc.steps.map(x => x.all ? [x.big, 'Whole run', '-'] : [x.big + ' to ' + x.small, tlFmt(x.x, 1) + ' m of ' + x.big, tlFmt(x.rest, 1) + ' m of ' + x.small]) }] : []),
+    ...pipeWarnings(pc).map(text => ({ t: 'note', text })),
     { t: 'note', text: 'Natural gas. ' + (pc.basis === 'rate' ? 'Gas rate as entered. ' : (pc.basis === 'net' ? 'Net kW x 1.11 = gross kW. ' : '') + 'Gas rate = gross kW / 10.76 (38.76 MJ/m3). ') + 'Capacities from the published BS 6891 copper pipe table, interpolated between lengths. Confirm the final size against BS 6891 / IGEM/UP/2.' }] }); }
   /* tightness test volume */
   const ic = ivCalc();
