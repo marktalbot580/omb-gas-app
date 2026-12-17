@@ -6,9 +6,10 @@ const TL_DEFAULT = () => ({
   pipe: { kw: '24', rate: '', basis: 'net', len: '6', dp: '1', f: { b90: '2', e90: '0', b45: '0', tin: '0', tout: '0' } },
   iv: { gas: 'ng', meter: 'u6', mvol: '', runs: [{ pipe: 'cu15', len: '', v: '' }] },
   heat: { outside: '-3', sys: 'cond', flow: '70', ret: '50', room: '', factor: '1.5', rooms: [] },
-  ot: (typeof OT_DEFAULT === 'function' ? OT_DEFAULT() : {})
+  ot: (typeof OT_DEFAULT === 'function' ? OT_DEFAULT() : {}),
+  xt: (typeof XT_DEFAULT === 'function' ? XT_DEFAULT() : {})
 });
-let TL = (() => { try { const o = JSON.parse(localStorage.getItem(TL_KEY)); if (o && o.pipe && o.heat) { const d = TL_DEFAULT(); if (!o.iv) o.iv = d.iv; if (!o.ot) o.ot = d.ot; if (!o.prop) o.prop = d.prop; if (!o.pulled) o.pulled = {}; if (!o.note) o.note = {}; if (!o.used) o.used = {}; return o; } } catch (e) { } return TL_DEFAULT(); })();
+let TL = (() => { try { const o = JSON.parse(localStorage.getItem(TL_KEY)); if (o && o.pipe && o.heat) { const d = TL_DEFAULT(); if (!o.iv) o.iv = d.iv; if (!o.ot) o.ot = d.ot; if (!o.prop) o.prop = d.prop; if (!o.pulled) o.pulled = {}; if (!o.note) o.note = {}; if (!o.used) o.used = {}; if (!o.xt) o.xt = {}; return o; } } catch (e) { } return TL_DEFAULT(); })();
 const tlUse = () => { try { return JSON.parse(localStorage.getItem('omb_tooluse')) || {}; } catch (e) { return {}; } };
 const tlCount = k => { try { const u = tlUse(); u[k] = (u[k] || 0) + 1; localStorage.setItem('omb_tooluse', JSON.stringify(u)); } catch (e) { } };
 const tlFav = () => { try { return JSON.parse(localStorage.getItem('omb_toolfav')) || {}; } catch (e) { return {}; } };
@@ -45,15 +46,15 @@ const wk = (title, lines) => `<div class="tlwork"><div class="t">${esc(title)}</
 const w2 = (n, d = 2) => tlFmt(n, d);
 function pipeWork(c) {
   const out = [];
-  const per = w2(KW_PER_M3H, 2);
-  out.push(wk('1. Gas rate', c.basis === 'rate' ? [`Gas rate as typed = <b>${w2(c.flow, 2)} m³/h</b>`]
-    : (c.basis === 'net' ? [`Gross heat input = ${w2(c.kw, 1)} kW net × ${NET_TO_GROSS} = ${w2(c.gross, 2)} kW`] : [])
+  const per = w2(pgK(), 2);
+  out.push(wk('1. Gas rate' + (isLpg() ? ' (LPG)' : ''), c.basis === 'rate' ? [isLpg() ? `Gas rate as typed ${w2(tlNum(TL.pipe.rate), 2)} kg/h ÷ ${LPG.kgm3} kg/m³ = <b>${w2(c.flow, 3)} m³/h</b>` : `Gas rate as typed = <b>${w2(c.flow, 2)} m³/h</b>`]
+    : (c.basis === 'net' ? [`Gross heat input = ${w2(c.kw, 1)} kW net × ${pgN2G()} = ${w2(c.gross, 2)} kW`] : [])
       .concat(`${w2(c.gross, 2)} kW gross ÷ ${per} kW per m³/h = <b>${w2(c.flow, 2)} m³/h</b>`)));
   c.rows.forEach(r => {
     const fl = r.det.length ? r.det.map(d => `${d.n} × ${d.eq} m`).join(' + ') + ' = ' + w2(r.fit, 2) + ' m' : 'no fittings';
     out.push(wk('2. ' + r.n, [`Effective length = run ${w2(c.len, 1)} m + fittings (${fl}) = <b>${w2(r.eqL, 2)} m</b>`,
-      `BS 6891 table (interpolated): carries <b>${w2(pipeQ1(PIPES.find(q => q.n === r.n).d, r.eqL), 2)} m³/h</b> at 1 mbar over ${w2(r.eqL, 2)} m`,
-      `Drop at your flow = (${w2(c.flow, 2)} ÷ table flow)² = ${w2(r.drop, 2)} mbar, which is ${w2(r.perM, 4)} mbar per metre`,
+      ...(isLpg() ? [`BS 6891 Annex A formula, propane: ${w2(r.perM, 4)} mbar per metre at ${w2(c.flow, 3)} m³/h`] : [`BS 6891 table (interpolated): carries <b>${w2(pipeQ1(PIPES.find(q => q.n === r.n).d, r.eqL), 2)} m³/h</b> at 1 mbar over ${w2(r.eqL, 2)} m`,
+      `Drop at your flow = (${w2(c.flow, 2)} ÷ table flow)² = ${w2(r.drop, 2)} mbar, which is ${w2(r.perM, 4)} mbar per metre`]),
       `Pressure drop = <b>${w2(r.drop, 2)} mbar</b>`,
       `Limit ${w2(c.dpMax, 1)} mbar: ${r.drop <= c.dpMax + 1e-9 ? 'passes' : 'fails'}. It would carry ${w2(r.cap, 2)} m³/h at the limit.`]));
   });
@@ -122,6 +123,21 @@ const PIPE_Q = {
 /* Natural gas. kW to m3/h uses the gross calorific value, 38.76 MJ/m3 (10.76 kW per m3/h). A net figure is turned into gross first (x 1.11).
    A maker's gas rate in m3/h is used as typed. */
 const KW_PER_M3H = 10.76, NET_TO_GROSS = 1.11;
+/* LPG (propane). No published LPG copper pipe table was available to check against, so the pressure loss is worked out with the
+   BS 6891 Annex A pressure-loss formula as Gas Engineer Software publishes it (relative density 1.5, Reynolds factor 83,955, copper
+   efficiency 0.95), with 93.1 MJ/m3 gross (25.86 kW per m3/h) and gross = net x 1.1. The same formula with the natural gas figures
+   comes within about 5% of the BS 6891 natural gas table, on the safe side. A maker's LPG gas rate in kg/h is turned into m3/h at
+   1.85 kg/m3 (Calor specifier guide, page 19). Limits: 1 mbar natural gas (BS 6891:2015 clause 5.3.2), 2 mbar LPG (clause 5.4.2). */
+const LPG = { kpm: 25.86, n2g: 1.1, s: 1.5, K: 83955, kgm3: 1.85 };
+const isLpg = () => !!(TL && TL.pipe && TL.pipe.gas === 'lpg');
+const pgK = () => isLpg() ? LPG.kpm : KW_PER_M3H, pgN2G = () => isLpg() ? LPG.n2g : NET_TO_GROSS, pgDp = () => isLpg() ? 2 : 1;
+const pgRate = v => isLpg() ? v / LPG.kgm3 : v;      // the maker's gas rate: m3/h natural gas, kg/h LPG
+const pgRateUnit = () => isLpg() ? 'kg/h' : 'm³/h';
+function lpgDpm(Q, d) {                    // mbar per metre, BS 6891 Annex A formula, propane in copper
+  if (!(Q > 0)) return 0;
+  const X = Math.log10(Math.max(LPG.K * Q / d, 2000)) - 5, f = Math.pow(14.7519 + 3.5657 * X + 0.0362 * X * X, -2) / (0.95 * 0.95);
+  return Q * Q * LPG.s * f / (3.26041e-7 * Math.pow(d, 5));
+}
 const pipeBasisOf = p => p.basis === 'gross' || p.basis === 'rate' ? p.basis : 'net';
 function pipeQ1(dmm, L) {                  // m3/h at 1 mbar over length L
   const q = PIPE_Q[dmm], n = PIPE_L.length; let i = 0;
@@ -130,14 +146,17 @@ function pipeQ1(dmm, L) {                  // m3/h at 1 mbar over length L
   const sl = Math.log(q[i + 1] / q[i]) / Math.log(PIPE_L[i + 1] / PIPE_L[i]);
   return q[i] * Math.pow(L / PIPE_L[i], sl);
 }
-function pipeFlow(dmm, L, dpMbar) { return pipeQ1(dmm, L) * Math.sqrt(dpMbar); }
-function pipeDrop(dmm, L, flow) { const r = flow / pipeQ1(dmm, L); return r * r; }
+function pipeFlow(dmm, L, dpMbar) {
+  if (!isLpg()) return pipeQ1(dmm, L) * Math.sqrt(dpMbar);
+  let lo = 0, hi = 500; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (lpgDpm(m, dmm) * L > dpMbar) hi = m; else lo = m; } return lo;
+}
+function pipeDrop(dmm, L, flow) { if (isLpg()) return lpgDpm(flow, dmm) * L; const r = flow / pipeQ1(dmm, L); return r * r; }
 function pipeCalc() {
-  const p = TL.pipe, basis = pipeBasisOf(p), len = tlNum(p.len), dpMax = tlNum(p.dp) || 1;
+  const p = TL.pipe, basis = pipeBasisOf(p), len = tlNum(p.len), dpMax = tlNum(p.dp) || pgDp();
   const val = tlNum(basis === 'rate' ? p.rate : p.kw);
   if (!(val > 0) || !(len > 0)) return null;
-  const kw = basis === 'rate' ? null : val, gross = basis === 'net' ? val * NET_TO_GROSS : basis === 'gross' ? val : null;
-  const flow = basis === 'rate' ? val : gross / KW_PER_M3H;     // m3/h
+  const kw = basis === 'rate' ? null : val, gross = basis === 'net' ? val * pgN2G() : basis === 'gross' ? val : null;
+  const flow = basis === 'rate' ? pgRate(val) : gross / pgK();     // m3/h
   const rows = PIPES.map(pp => {
     const fit = Object.keys(pp.eq).reduce((s, k) => s + (tlNum(p.f[k]) || 0) * pp.eq[k], 0), eqL = len + fit;
     const cap = pipeFlow(pp.d, eqL, dpMax), drop = pipeDrop(pp.d, eqL, flow);
@@ -157,8 +176,9 @@ function pipeCalc() {
   return { flow, kw, gross, basis, len, dpMax, rows, steps, best: rows.find(r => r.ok) };
 }
 const pipeWarnings = c => [
-  ...(c.dpMax > 1 ? ['The allowed pressure drop is set above 1 mbar, the usual limit for natural gas. Check this before relying on the result.'] : []),
-  ...(c.rows.some(r => r.eqL > PIPE_L[PIPE_L.length - 1]) ? ['Run plus fittings is over 30 m, past the end of the table. These figures are an estimate.'] : [])];
+  ...(c.dpMax > pgDp() ? [isLpg() ? 'The allowed pressure drop is set above 2 mbar, the limit for LPG in BS 6891. Check this before relying on the result.' : 'The allowed pressure drop is set above 1 mbar, the usual limit for natural gas. Check this before relying on the result.'] : []),
+  ...(isLpg() ? ['LPG: worked out with the BS 6891 Annex A formula, not checked against a published LPG table. Treat as a guide and confirm the size.'] : []),
+  ...(!isLpg() && c.rows.some(r => r.eqL > PIPE_L[PIPE_L.length - 1]) ? ['Run plus fittings is over 30 m, past the end of the table. These figures are an estimate.'] : [])];
 function pipeResHtml() {
   const c = pipeCalc(); if (!c) return `<p class="muted">Enter the ${pipeBasisOf(TL.pipe) === 'rate' ? 'gas rate' : 'heat input'} and the pipe length.</p>`;
   return `${pipeWarnings(c).map(w => `<div class="notice err" style="margin:0 0 10px">${w}</div>`).join('')}<div class="row sp" style="margin-bottom:6px"><span>Gas rate needed</span><b>${tlFmt(c.flow, 2)} m³/h</b></div>
@@ -173,22 +193,25 @@ function pipeView() {
   const p = TL.pipe, f = p.f, inp = (k, label, ph, extra = '') => `<div class="grow f"><span>${label}</span><input data-tl-in="pipe.${k}" type="text" inputmode="decimal" value="${esc(p[k])}" ${ph ? `placeholder="${ph}"` : ''} autocomplete="off" ${extra}></div>`;
   const fit = (k, label) => `<div class="grow f"><span>${label}</span><input data-tl-in="pipe.f.${k}" type="text" inputmode="numeric" value="${esc(f[k])}" autocomplete="off"></div>`;
   tlPull('pipe');
-  const many = mpGet().on, head = `<h1>Gas pipe sizing</h1>${sameBox()}<div class="seg" style="margin-bottom:12px">${[['one', 'One run', !many], ['many', 'Several appliances', many]].map(([k, l, on]) => `<button type="button" class="${on ? 'on' : ''}" data-tl="pipeMode" data-v="${k}">${l}</button>`).join('')}</div>`;
-  if (many) return head + mpView() + workBtn() + `<p class="small muted">A guide only. Net kW is multiplied by 1.11 to give gross, and gross kW is divided by 10.76 to give the gas rate (38.76 MJ/m³). Capacities come from the published BS 6891 copper pipe table, interpolated between lengths. Always check the sizes against BS 6891 / IGEM/UP/2 and the appliance maker's instructions. The 35 mm figures and all fitting lengths are estimated.</p>`;
+  const many = mpGet().on, head = `<h1>Gas pipe sizing</h1>${sameBox()}<div class="seg" style="margin-bottom:12px">${[['ng', 'Natural gas'], ['lpg', 'LPG (propane)']].map(([k, l]) => `<button type="button" class="${(p.gas || 'ng') === k ? 'on' : ''}" data-tl="pipeGas" data-v="${k}">${l}</button>`).join('')}</div><div class="seg" style="margin-bottom:12px">${[['one', 'One run', !many], ['many', 'Several appliances', many]].map(([k, l, on]) => `<button type="button" class="${on ? 'on' : ''}" data-tl="pipeMode" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (many) return head + mpView() + workBtn() + `<p class="small muted">${pipeNote()}</p>`;
   return head + `${noteBox('pipe')}
-    <p class="small muted" style="margin-top:0">Copper pipe, natural gas. Add up the total for everything the pipe feeds and the longest run to it.</p>
+    <p class="small muted" style="margin-top:0">Copper pipe, ${isLpg() ? 'LPG (propane)' : 'natural gas'}. Add up the total for everything the pipe feeds and the longest run to it.</p>
     <div class="card">
-      <div class="f"><span>What figure do you have?</span><div class="seg">${[['net', 'Net kW'], ['gross', 'Gross kW'], ['rate', 'Gas rate m³/h']].map(([k, l]) => `<button type="button" class="${pipeBasisOf(p) === k ? 'on' : ''}" data-tl="pipeBasis" data-v="${k}">${l}</button>`).join('')}</div></div>
-      <div class="row">${pipeBasisOf(p) === 'rate' ? inp('rate', 'Total gas rate (m³/h)', 'e.g. 2.5') : inp('kw', `Total heat input (kW ${pipeBasisOf(p)})`, 'e.g. 24')}</div>
+      <div class="f"><span>What figure do you have?</span><div class="seg">${[['net', 'Net kW'], ['gross', 'Gross kW'], ['rate', 'Gas rate ' + pgRateUnit()]].map(([k, l]) => `<button type="button" class="${pipeBasisOf(p) === k ? 'on' : ''}" data-tl="pipeBasis" data-v="${k}">${l}</button>`).join('')}</div></div>
+      <div class="row">${pipeBasisOf(p) === 'rate' ? inp('rate', `Total gas rate (${pgRateUnit()})`, isLpg() ? 'e.g. 1.9' : 'e.g. 2.5') : inp('kw', `Total heat input (kW ${pipeBasisOf(p)})`, 'e.g. 24')}</div>
       <div class="small muted" style="margin:4px 0 10px">${pipeBasisOf(p) === 'net' ? 'Net is what boiler data plates usually show.' : pipeBasisOf(p) === 'gross' ? 'Use this only where the figure is marked gross.' : 'The maker\'s gas rate at maximum input.'}</div>
-      <div class="row">${inp('len', 'Pipe length (m)', 'e.g. 6')}${inp('dp', 'Allowed pressure drop (mbar)', '1')}</div>
+      <div class="row">${inp('len', 'Pipe length (m)', 'e.g. 6')}${inp('dp', 'Allowed pressure drop (mbar)', String(pgDp()))}</div>
       <div class="small muted" style="margin:6px 0">Fittings on the run (how many):</div>
       <div class="row">${fit('b90', '90° bends')}${fit('e90', '90° elbows')}${fit('b45', '45° bends')}</div>
       <div class="row">${fit('tin', 'Tees (flow in)')}${fit('tout', 'Tees (flow out)')}</div>
     </div>
     <h2>Result</h2><div class="card" id="tlPipeRes">${pipeResHtml()}</div>${workBtn()}
-    <p class="small muted">A guide only. Net kW is multiplied by 1.11 to give gross, and gross kW is divided by 10.76 to give the gas rate (38.76 MJ/m³). Capacities come from the published BS 6891 copper pipe table, interpolated between lengths. Always check the final size against BS 6891 / IGEM/UP/2 and the appliance maker's instructions. The 35 mm figures and all fitting lengths are estimated.</p>`;
+    <p class="small muted">${pipeNote()}</p>`;
 }
+const pipeNote = () => isLpg()
+  ? 'A guide only. LPG: net kW × 1.1 = gross, gross kW ÷ 25.86 = gas rate (93.1 MJ/m³), and a gas rate in kg/h ÷ 1.85 kg/m³. No published LPG copper pipe table was available to check these against, so the pressure loss is worked out with the BS 6891 Annex A formula as published by Gas Engineer Software (relative density 1.5). Treat LPG results as unconfirmed and check them against BS 6891 or UKLPG guidance. Allowed drop 2 mbar (BS 6891:2015 clause 5.4.2). All fitting lengths are estimated.'
+  : 'A guide only. Net kW is multiplied by 1.11 to give gross, and gross kW is divided by 10.76 to give the gas rate (38.76 MJ/m³). Capacities come from the published BS 6891 copper pipe table, interpolated between lengths. Always check the final size against BS 6891 / IGEM/UP/2 and the appliance maker\'s instructions. The 35 mm figures and all fitting lengths are estimated.';
 
 
 /* ---------- tightness test: installation volume (IGEM/UP/1B Edition 4, mandatory from 1 October 2026) ----------
@@ -359,7 +382,7 @@ function tlSections() {
     { t: 'table', head: ['Pipe', 'Run + fittings', 'Capacity', 'Drop at your flow', 'Result'], w: [30, 26, 28, 34, 24], a: ['l', 'r', 'r', 'r', 'l'], rows: pc.rows.map(r => [r.n, f2(r.eqL, 1) + ' m', f2(r.cap, 2) + ' m³/h', f2(r.drop, 2) + ' mbar', r.ok ? 'Big enough' : 'Too small']) },
     ...(pc.steps.length ? [{ t: 'table', head: ['Step down to save pipe', 'Bigger pipe, nearest the meter', 'Then, for the rest'], w: [34, 46, 46], a: ['l', 'r', 'r'], rows: pc.steps.map(x => x.all ? [x.big, 'Whole run', '-'] : [x.big + ' to ' + x.small, tlFmt(x.x, 1) + ' m of ' + x.big, tlFmt(x.rest, 1) + ' m of ' + x.small]) }] : []),
     ...pipeWarnings(pc).map(text => ({ t: 'note', text })),
-    { t: 'note', text: 'Natural gas. ' + (pc.basis === 'rate' ? 'Gas rate as entered. ' : (pc.basis === 'net' ? 'Net kW x 1.11 = gross kW. ' : '') + 'Gas rate = gross kW / 10.76 (38.76 MJ/m3). ') + 'Capacities from the published BS 6891 copper pipe table, interpolated between lengths. Confirm the final size against BS 6891 / IGEM/UP/2.' }] }); }
+    { t: 'note', text: isLpg() ? 'LPG (propane). ' + (pc.basis === 'rate' ? 'Gas rate as entered in kg/h / 1.85 kg/m3. ' : (pc.basis === 'net' ? 'Net kW x 1.1 = gross kW. ' : '') + 'Gas rate = gross kW / 25.86 (93.1 MJ/m3). ') + 'Pressure loss from the BS 6891 Annex A formula (relative density 1.5), not checked against a published LPG table. Limit 2 mbar (BS 6891:2015 clause 5.4.2). Confirm the final size against BS 6891.' : 'Natural gas. ' + (pc.basis === 'rate' ? 'Gas rate as entered. ' : (pc.basis === 'net' ? 'Net kW x 1.11 = gross kW. ' : '') + 'Gas rate = gross kW / 10.76 (38.76 MJ/m3). ') + 'Capacities from the published BS 6891 copper pipe table, interpolated between lengths. Confirm the final size against BS 6891 / IGEM/UP/2.' }] }); }
   /* tightness test volume */
   const ic = ivCalc();
   if (ic && TL.iv.runs.some(r => tlNum(r.len) > 0)) { const v = TL.iv; out.push({ id: 'iv', title: 'Tightness test: installation volume (IGEM/UP/1B Edition 4)', items: [
@@ -373,7 +396,7 @@ function tlSections() {
     { t: 'table', head: ['Room', 'Temp', 'Heat loss', 'Radiator needed', 'Catalogue size (ΔT50)'], w: [38, 16, 26, 32, 36], a: ['l', 'r', 'r', 'r', 'r'], rows: rooms.map(({ r, c }) => { const re = radEquiv(c.watts, tlNum(r.temp)); return [r.name + ' ' + r.l + '×' + r.w + '×' + r.h + ' m', r.temp + '°C', (c.lo !== undefined ? Math.round(c.lo) + ' to ' : '') + Math.round(c.watts) + ' W', Math.round(c.watts) + ' W', re ? Math.round(re.rated) + ' W' : '–']; }) },
     { t: 'kv', bold: ['Whole-house heat loss'], rows: [['Whole-house heat loss', f2(sm.tot / 1000, 2) + ' kW'], ['Radiators to fit (catalogue ΔT50)', f2(sm.rated / 1000, 2) + ' kW'], ['Boiler, rule of thumb (× ' + f2(fct, 1) + ')', f2(sm.tot * fct / 1000, 1) + ' kW']] },
     { t: 'note', text: 'An estimate using typical U-values and the room-by-room method. Check against a full heat loss calculation for new systems and heat pumps.' }] }); }
-  return out.concat(typeof otSections === 'function' ? otSections() : []);
+  return out.concat(typeof xtSections === 'function' ? xtSections() : [], typeof otSections === 'function' ? otSections() : []);
 }
 const tlPicked = () => tlSections().filter(x => !(TL.skip && TL.skip[x.id]));
 function tlPickBox() {
@@ -458,6 +481,8 @@ function renderTools(v) {
     v.innerHTML = ivView() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else if (typeof OT_VIEW !== 'undefined' && OT_VIEW[t]) {
     v.innerHTML = OT_VIEW[t]() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
+  } else if (typeof XT_VIEW !== 'undefined' && XT_VIEW[t]) {
+    v.innerHTML = XT_VIEW[t]() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else if (QK_TOOLS.some(x => x[0] === t)) {
     v.innerHTML = qkView(t) + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else if (t === 'binfo') {
@@ -468,7 +493,7 @@ function renderTools(v) {
     if (!TL.heat.rooms.length) { TL.heat.rooms.push(newRoom()); tlSave(); }
     v.innerHTML = heatView() + '<div style="height:10px"></div><button class="btn ghost block" data-tl="go" data-v="menu">Back to tools</button>';
   } else {
-    const use = tlUse(), fav = tlFav(), list = [['gas', 'Gas rate calculator'], ['pipe', 'Gas pipe sizing'], ['iv', 'Tightness test volume (new regs)'], ['heat', 'Heat loss and radiator sizing'], ['man', 'Boiler manual search'], ['binfo', 'Boiler information']].concat(QK_TOOLS, typeof OT_TOOLS !== 'undefined' ? OT_TOOLS : [])
+    const use = tlUse(), fav = tlFav(), list = [['gas', 'Gas rate calculator'], ['pipe', 'Gas pipe sizing'], ['iv', 'Tightness test volume (new regs)'], ['heat', 'Heat loss and radiator sizing'], ['man', 'Boiler manual search'], ['binfo', 'Boiler information']].concat(typeof XT_TOOLS !== 'undefined' ? XT_TOOLS.slice(1) : [], QK_TOOLS, typeof XT_TOOLS !== 'undefined' ? XT_TOOLS.slice(0, 1) : [], typeof OT_TOOLS !== 'undefined' ? OT_TOOLS : [])
       .filter(x => toolOn(x[0])).map((x, i) => ({ k: x[0], l: x[1], n: use[x[0]] || 0, f: !!fav[x[0]], i })).sort((a, b) => ((b.k === 'man') * 2 + (b.k === 'binfo')) - ((a.k === 'man') * 2 + (a.k === 'binfo')) || (b.f ? 1 : 0) - (a.f ? 1 : 0) || b.n - a.n || a.i - b.i);
     v.innerHTML = `<h1>Tools</h1><p class="small muted" style="margin-top:0">Quick calculators for the van. None of these makes a certificate. Tap the heart to pin one to the top. After that, the ones you use most come first.</p>
       ${list.map(x => `<div class="item crow" style="padding:0;margin-bottom:10px"><button type="button" class="btn grow toolbtn" style="flex:1" data-tl="go" data-v="${x.k}">${x.l}</button><button type="button" class="heart ${x.f ? 'on' : ''}" data-tl="favTool" data-v="${x.k}" aria-label="${x.f ? 'Unpin' : 'Pin to the top'}">${x.f ? '♥' : '♡'}</button></div>`).join('')}
@@ -501,6 +526,7 @@ function toolsForCustomer(c) {
 function tlSet(path, val) {
   if (/^(pipe|heat)\./.test(path)) TL.used[path.split('.')[0]] = 1;
   if (path.startsWith('multi.')) TL.used.pipe = 1;
+  if (path.startsWith('xt.')) TL.used['x' + path.split('.')[1]] = 1;
   if (path.startsWith('ot.')) { const sg = path.split('.')[1]; TL.used[sg === 'opipe' ? 'opipe' : 'o' + sg] = 1; }
   const k = path.split('.'); let o = TL; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; o[k[k.length - 1]] = val; tlSave();
 }
@@ -523,7 +549,9 @@ document.addEventListener('click', e => {
   else if (a === 'shPdf') tlSharePdf();
   else if (a === 'svRep') tlSaveReport();
   else if (a === 'newProp') { if (!confirm('Clear all the calculators and the customer details?')) return; const k = TL.prop.same; TL = TL_DEFAULT(); TL.prop.same = k; tlSave(); ui.toolPdf = null; try { delete ui.calc['tool-gas']; } catch (e) { } tlRepaint(); toast('Cleared'); }
+  else if (a === 'svToEv') { const c = svCalc(), n = c.tot > 0 ? c.tot : c.quick; if (n > 0) { qkGet().sys = String(Math.round(n)); tlSave(); ui.tool = 'vessel'; render(); window.scrollTo(0, 0); toast('System water filled in'); } }
   else if (a === 'pipeBasis') { TL.used.pipe = 1; TL.pipe.basis = v; tlSave(); tlRepaint(); }
+  else if (a === 'pipeGas') { TL.used.pipe = 1; const was = String(pgDp()); TL.pipe.gas = v === 'lpg' ? 'lpg' : 'ng'; if (String(TL.pipe.dp) === was) TL.pipe.dp = String(pgDp()); const m = mpGet(); if (String(m.dp) === was) m.dp = String(pgDp()); tlSave(); tlRepaint(); }
   else if (a === 'addRoom') { TL.used.heat = 1; TL.heat.rooms.push(newRoom()); tlSave(); tlRepaint(); }
   else if (a === 'moreDetail') { const r = TL.heat.rooms[+v], q = quickParams(r, true); Object.assign(r, { ext: String(+q.ext.toFixed(1)), win: String(+q.win.toFixed(1)), wall: String(q.wall), glaz: String(q.glaz), roof: String(q.roof), floor: String(q.floor), quick: '' }); tlSave(); tlRepaint(); }
   else if (a === 'rmRoom') { TL.heat.rooms.splice(+v, 1); tlSave(); tlRepaint(); }
@@ -541,7 +569,8 @@ document.addEventListener('input', e => {
   if (p === 'prop.name') { const el = document.getElementById('tlCustSug'); if (el) el.innerHTML = tlCustSug(TL.prop.cid ? '' : t.value); }
   if (p === 'prop.addr') { const el = document.getElementById('tlAddrSug'); if (el) el.innerHTML = tlAddrSug(t.value); }
   if (p.startsWith('prop.')) return;
-  if (p.startsWith('ot.')) { const el = document.getElementById('tlOtRes'); if (el && OT_RES[ui.tool]) el.innerHTML = OT_RES[ui.tool](); }
+  if (p.startsWith('xt.')) { const el = document.getElementById('tlXtRes'); if (el && typeof XT_RES !== 'undefined' && XT_RES[ui.tool]) el.innerHTML = XT_RES[ui.tool](); }
+  else if (p.startsWith('ot.')) { const el = document.getElementById('tlOtRes'); if (el && OT_RES[ui.tool]) el.innerHTML = OT_RES[ui.tool](); }
   else if (p.startsWith('pipe.')) { const el = document.getElementById('tlPipeRes'); if (el) el.innerHTML = pipeResHtml(); }
   else if (p.startsWith('multi.')) { const el = document.getElementById('tlMultiRes'); if (el) el.innerHTML = mpResHtml(); }
   else if (p.startsWith('iv.')) { const el = document.getElementById('tlIvRes'); if (el) el.innerHTML = ivResHtml(); }

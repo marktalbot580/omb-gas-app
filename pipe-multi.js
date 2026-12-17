@@ -9,10 +9,10 @@ const mpShort = i => PIPES[i].n.replace(' copper', '');
 
 function mpFlow(s) {
   const v = tlNum(s.val); if (!(v > 0)) return 0;
-  return s.basis === 'rate' ? v : (s.basis === 'gross' ? v : v * NET_TO_GROSS) / KW_PER_M3H;
+  return s.basis === 'rate' ? pgRate(v) : (s.basis === 'gross' ? v : v * pgN2G()) / pgK();
 }
 function mpCalc() {
-  const m = mpGet(), secs = m.secs, dpMax = tlNum(m.dp) || 1;
+  const m = mpGet(), secs = m.secs, dpMax = tlNum(m.dp) || pgDp();
   if (!secs.length) return { err: 'Add a pipe section.' };
   const kids = secs.map((s, i) => secs.map((x, j) => j).filter(j => +secs[j].from === i));
   for (let i = 0; i < secs.length; i++) {
@@ -65,11 +65,12 @@ function mpCalc() {
 const mpName = i => (mpGet().secs[i].name || '').trim();
 const mpRouteName = r => 'Meter → ' + r.ids.map(mpLet).join(' → ') + (mpName(r.ids[r.ids.length - 1]) ? ' (' + mpName(r.ids[r.ids.length - 1]) + ')' : '');
 const mpWarnings = c => [
-  ...(c.dpMax > 1 ? ['The allowed pressure drop is set above 1 mbar, the usual limit for natural gas. Check this before relying on the result.'] : []),
-  ...(c.routes.some(r => r.tot > PIPE_L[PIPE_L.length - 1]) ? ['A route plus its fittings is over 30 m, past the end of the table. These figures are an estimate.'] : [])];
+  ...(c.dpMax > pgDp() ? [isLpg() ? 'The allowed pressure drop is set above 2 mbar, the limit for LPG in BS 6891. Check this before relying on the result.' : 'The allowed pressure drop is set above 1 mbar, the usual limit for natural gas. Check this before relying on the result.'] : []),
+  ...(isLpg() ? ['LPG: worked out with the BS 6891 Annex A formula, not checked against a published LPG table. Treat as a guide and confirm the sizes.'] : []),
+  ...(!isLpg() && c.routes.some(r => r.tot > PIPE_L[PIPE_L.length - 1]) ? ['A route plus its fittings is over 30 m, past the end of the table. These figures are an estimate.'] : [])];
 function mpWork(c) {
   const out = [wk('1. Gas rate in each section', c.sections.map(s => `${mpLet(s.i)}: <b>${w2(s.flow, 2)} m³/h</b>${s.own > 0 && s.own < s.flow - 1e-9 ? ' (its appliance ' + w2(s.own, 2) + ' plus what it feeds)' : ''}`)
-    .concat(`Net kW × ${NET_TO_GROSS} = gross kW. Gross kW ÷ ${KW_PER_M3H} = m³/h.`))];
+    .concat(`Net kW × ${pgN2G()} = gross kW. Gross kW ÷ ${pgK()} = m³/h.` + (isLpg() ? ` Gas rate in kg/h ÷ ${LPG.kgm3} = m³/h.` : '')))];
   c.routes.forEach(r => out.push(wk('2. ' + mpRouteName(r), [`Route length with fittings = <b>${w2(r.tot, 2)} m</b>`,
     ...r.parts.map(x => `${mpLet(x.i)}, ${mpShort(c.sections[x.i].size)}: ${w2(x.len, 2)} m at ${w2(x.drop / x.len, 4)} mbar per metre = ${w2(x.drop, 2)} mbar`),
     `Total drop = <b>${w2(r.drop, 2)} mbar</b> against ${w2(c.dpMax, 1)} mbar: ${r.ok ? 'passes' : 'fails'}`])));
@@ -95,14 +96,14 @@ function mpSecHtml(s, i) {
     <div class="row sp"><b>Section ${mpLet(i)}</b>${mpGet().secs.length > 1 ? `<button type="button" class="btn ghost" data-tl="mpRm" data-v="${i}">Remove</button>` : ''}</div>
     <div class="row">${sel('from', 'Starts at', s.from, [[-1, 'The meter'], ...Array.from({ length: i }, (x, j) => [j, 'End of ' + mpLet(j)])])}${inp('len', 'Length (m)', s.len)}</div>
     <div class="row">${sel('size', 'Pipe size', s.size, [['auto', 'Work it out'], ...PIPES.map((p, j) => [j, mpShort(j)])])}${inp('name', 'Appliance (if any)', s.name, 'text', 'e.g. Boiler')}</div>
-    <div class="row">${inp('val', 'Appliance figure', s.val, 'decimal', 'blank if none')}${sel('basis', 'Figure is in', s.basis, [['net', 'kW net'], ['gross', 'kW gross'], ['rate', 'm³/h']])}</div>
+    <div class="row">${inp('val', 'Appliance figure', s.val, 'decimal', 'blank if none')}${sel('basis', 'Figure is in', s.basis, [['net', 'kW net'], ['gross', 'kW gross'], ['rate', pgRateUnit()]])}</div>
     <details ${count ? 'open' : ''}><summary class="muted" style="padding:10px 0">Fittings in this section (${count})</summary>
       <div class="row">${fit('b90', '90° bends')}${fit('e90', '90° elbows')}${fit('b45', '45° bends')}</div>
       <div class="row">${fit('tin', 'Tees (flow in)')}${fit('tout', 'Tees (flow out)')}</div></details></div>`;
 }
 function mpView() {
   const m = mpGet();
-  return `<p class="small muted" style="margin-top:0">Copper pipe, natural gas. Split the pipework into sections at each tee. Every section carries all the appliances beyond it, with all of them on.</p>
+  return `<p class="small muted" style="margin-top:0">Copper pipe, ${isLpg() ? 'LPG (propane)' : 'natural gas'}. Split the pipework into sections at each tee. Every section carries all the appliances beyond it, with all of them on.</p>
     ${m.secs.map(mpSecHtml).join('')}
     <button type="button" class="btn gold block" data-tl="mpAdd">+ Add a section</button>
     <div class="card" style="margin-top:10px"><div class="f"><span>Allowed pressure drop (mbar)</span><input data-tl-in="multi.dp" type="text" inputmode="decimal" value="${esc(m.dp)}" autocomplete="off"></div></div>
@@ -118,7 +119,7 @@ function mpReport() {
     { t: 'table', head: ['Route', 'Length with fittings', 'Drop', 'Result'], w: [70, 34, 28, 28], a: ['l', 'r', 'r', 'l'],
       rows: c.routes.map(r => [mpRouteName(r).replace(/→/g, '>'), tlFmt(r.tot, 1) + ' m', tlFmt(r.drop, 2) + ' mbar', r.ok ? 'Passes' : 'Fails']) },
     ...mpWarnings(c).map(text => ({ t: 'note', text })),
-    { t: 'note', text: 'Natural gas. Net kW x 1.11 = gross kW. Gas rate = gross kW / 10.76 (38.76 MJ/m3). All appliances on together. Capacities from the published BS 6891 copper pipe table, interpolated. Confirm the sizes against BS 6891 / IGEM/UP/2.' }] };
+    { t: 'note', text: isLpg() ? 'LPG (propane). Net kW x 1.1 = gross kW. Gas rate = gross kW / 25.86 (93.1 MJ/m3), or kg/h / 1.85. All appliances on together. Pressure loss from the BS 6891 Annex A formula (relative density 1.5), not checked against a published LPG table. Limit 2 mbar (BS 6891:2015 clause 5.4.2). Confirm the sizes against BS 6891.' : 'Natural gas. Net kW x 1.11 = gross kW. Gas rate = gross kW / 10.76 (38.76 MJ/m3). All appliances on together. Capacities from the published BS 6891 copper pipe table, interpolated. Confirm the sizes against BS 6891 / IGEM/UP/2.' }] };
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tl]'); if (!b || ui.view !== 'tools') return;

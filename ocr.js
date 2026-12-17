@@ -94,18 +94,20 @@
   const within = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('too slow')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
   function stop() { const w = worker; worker = null; if (w) w.terminate(); }
   /* one photo at a time; the reader is closed after two quiet minutes to give the phone its memory back */
-  function read(file, known, today) {
+  function text(file) {
     const job = queue.then(async () => {
       clearTimeout(idle);
       try {
         const c = await picture(file), w = await within(getWorker(), 90000);
         const { data } = await within(w.recognize(c), 60000);
         idle = setTimeout(stop, 120000);
-        return parse(data.text, known, today);
+        return data.text;
       } catch (e) { stop(); throw e; }
     });
     queue = job.catch(() => { });
     return job;
   }
-  window.OMBOCR = { read, parse };
+  /* also used for data plates and analyser printouts, which want the plain text */
+  const read = (file, known, today) => text(file).then(t => parse(t, known, today));
+  window.OMBOCR = { read, parse, text };
 })();

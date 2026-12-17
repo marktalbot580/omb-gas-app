@@ -1070,6 +1070,39 @@ def run():
         check('quick calculators: no page errors', not errs, errs)
         ctx.close()
 
+        # ---------- 12w. v355: LPG, analyser import, data plate, fault codes, system volume ----------
+        ctx, pg, errs = fresh(b)
+        r = ev(pg, """(()=>{ const o={}; TL=TL_DEFAULT(); Object.assign(TL.pipe,{gas:'lpg',basis:'rate',rate:'1.85',len:'6',dp:''}); const c=pipeCalc(); o.lpgRate=+c.flow.toFixed(3); o.lpgLimit=c.dpMax;
+          TL.pipe.basis='net'; TL.pipe.kw='24'; o.lpgNet=+pipeCalc().flow.toFixed(3); o.lpgBest=pipeCalc().best.n;
+          const m=mpGet(); m.on=true; m.dp=''; m.secs=[mpSec(-1),mpSec(0,'Boiler'),mpSec(0,'Hob')]; m.secs[0].len='3'; m.secs[1].len='5'; m.secs[1].val='30'; m.secs[2].len='4'; m.secs[2].val='7.5'; m.secs[2].basis='gross';
+          const l=mpCalc(); o.multiOk=l.ok; o.multiLimit=l.dpMax; TL.pipe.gas='ng'; m.dp='1'; o.ngSizes=mpCalc().sections.map(x=>x.size).join(',');
+          Object.assign(xtS('sv'),{p15:'10',rads:'2',perRad:'11'}); o.sv=+svCalc().tot.toFixed(1); return o })()""")
+        check('pipe sizing: LPG kg/h turned into m3/h at 1.85 kg/m3, with a 2 mbar limit', r['lpgRate'] == 1.0 and r['lpgLimit'] == 2, r)
+        check('pipe sizing: LPG net kW x 1.1 / 25.86', r['lpgNet'] == round(24 * 1.1 / 25.86, 3), r)
+        check('pipe sizing: several appliances works for LPG and natural gas', r['multiOk'] and r['multiLimit'] == 2 and r['ngSizes'], r)
+        check('system water volume adds pipe and radiators', r['sv'] == round(10 * 3.14159265 * 13.6 * 13.6 / 4 / 1000 + 22, 1), r)
+        a = json.loads(ev(pg, """JSON.stringify([ANA.parse('O2 4.2 %\\nCO 12 ppm\\nC02 9.4 %\\nFLUE 52.3 C'), ANA.parse('MAX\\nCO2 9.6%\\nCO 45ppm\\nMIN\\nCO2 8.7%\\nCO 8 ppm'), ANA.parse('Date,O2 %,CO ppm,CO2 %\\n17/12/2026,4.1,15,9.5')])"""))
+        check('analyser import reads a printout, a max and min printout, and a CSV', a[0]['max']['co2'] == 9.4 and a[0]['max']['co'] == 12 and a[1]['min']['co'] == 8 and a[1]['max']['co2'] == 9.6 and a[2]['max']['co2'] == 9.5, a)
+        pl = ev(pg, "(()=>{const g=BI_LIST[0].gc; const r=plateParse('WORCESTER\\nG.C. No. '+g.replace(/0/g,'O')+'\\nQn (Hi) 6.1 - 30.6 kW'); return [r.gc===g, !!r.card, r.kw, r.basis, r.make]})()")
+        check('data plate reader finds the GC number, the boiler card and the heat input', pl == [True, True, '30.6', 'net', 'Worcester Bosch'], pl)
+        fc = ev(pg, "(()=>{ui.view='tools'; ui.tool='fault'; ui.fc={make:'Vaillant',set:'vai-general',q:'f28'}; render(); return document.getElementById('fcRows').innerText})()")
+        check('fault codes: F.28 found for Vaillant with its source', 'F.28' in fc and 'vaillant.co.uk' in fc.lower(), fc[:200])
+        fm = ev(pg, """(async()=>{ await fcLoad(); const o={}; o.lists=FC_MANUALS.length; o.makes=[...new Set(FC_MANUALS.map(x=>x.make))].length;
+          o.cited=FC_MANUALS.every(x=>x.src.length && x.src.every(r=>r[1] && /\\.pdf$/i.test(r[1])) && x.codes.length>=2);
+          ui.fc={make:'Vaillant',set:'',q:'F.28',m:''}; render(); o.merged=document.querySelectorAll('#fcRows [data-fc-set]').length;
+          const w=FC_MANUALS.find(x=>x.make==='Worcester Bosch' && /8000 Life/i.test(x.name)); ui.fc={make:w.make,set:w.id,q:'',m:''}; render(); o.page=/page/i.test(document.getElementById('fcRows').innerText);
+          o.wcard=fcFor({make:'Worcester Bosch',range:'Greenstar 8000 Life',model:'30C',type:'Combi',gc:''}).filter(x=>/^m-/.test(x.id)).length;
+          ui.fc={make:'Worcester Bosch',set:'',q:'',m:'8000'}; render(); o.chips=document.querySelectorAll('#fcSets [data-fc-set]').length; return o })()""")
+        check('fault codes from the manuals: every list names its manual file and page', fm['lists'] > 150 and fm['makes'] >= 9 and fm['cited'] and fm['page'], fm)
+        check('fault codes: a code across many models, the model filter and boiler cards', fm['merged'] >= 2 and fm['wcard'] >= 1 and 1 <= fm['chips'] <= 14, fm)
+        ui_ok = ev(pg, """(()=>{ TL.work=true; for (const g of ['ng','lpg']) for (const on of [false,true]) { TL.pipe.gas=g; mpGet().on=on; ui.view='tools'; ui.tool='pipe'; try{ render(); }catch(e){ return g+on+': '+e } }
+          for (const k of ['sv','fault','plate']){ ui.tool=k; try{ render(); }catch(e){ return k+': '+e } } return tlSections().length>=0 })()""")
+        check('pipe sizing (both gases) and the new tool screens draw', ui_ok is True, ui_ok)
+        btn = ev(pg, """(async()=>{ const cu={id:'c7',name:'T',phone:'',email:'',billing:'',properties:[],updated:1}; customers.push(cu); const rec=newRecord(cu,'service'); rec.fgDone='YES'; ui.rec=rec; ui.view='form'; ui.step=4; render(); await new Promise(r=>setTimeout(r,250)); return !!document.querySelector('.anaBtn') })()""")
+        check('service record shows Fill in from the analyser', btn)
+        check('no page errors with the v355 tools', not errs, errs)
+        ctx.close()
+
         # ---------- 12x. PDF maker loads after the first screen ----------
         ctx, pg, errs = fresh(b)
         check('PDF maker is not in the first load, and loads on demand', ev(pg, "typeof ombPdfLoad==='function'") and ev(pg, "(async()=>{ const was=typeof window.jspdf; const r=newRecord({id:'c1',name:'A B'},'gas'); try{ await buildPdf(r,settings); }catch(e){} return was==='undefined'||was==='object'; })()") and ev(pg, "(async()=>{ await ombPdfLoad(); return typeof window.jspdf==='object' && typeof buildOilPdf==='function' && !String(buildOilPdf).includes('ombPdfLoad'); })()"))
