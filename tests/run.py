@@ -1049,6 +1049,20 @@ def run():
         check('several appliances: no page errors', not errs, errs)
         ctx.close()
 
+        # ---------- quick calculators ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, "TL=TL_DEFAULT(); ui.view='tools'; ui.tool='conv'; render()")
+        pg.fill('[data-qc=heat][data-side="0"]', '30'); pg.fill('[data-qc=vol][data-side="1"]', '100')
+        check('unit converter works both ways', pg.input_value('[data-qc=heat][data-side="1"]') == '102364' and pg.input_value('[data-qc=vol][data-side="0"]') == '2.832')
+        ev(pg, "ui.tool='combi'; render()")
+        for k, v in [('kw', '30'), ('litres', '2'), ('secs', '10'), ('mcold', '10'), ('mhot', '45')]:
+            pg.fill(f'[data-qk={k}]', v)
+        txt = ev(pg, "document.querySelector('#qkRes').innerText")
+        check('combi check: expected flow, measured flow and heat', '12.3 litres' in txt and '12.0 litres' in txt and '29.3 kW' in txt and '98%' in txt, txt)
+        check('quick calculators are on the tools menu', ev(pg, "ui.tool='menu'; render(); ['Unit converter','Combi hot water check'].every(x=>document.querySelector('#view').innerText.includes(x))"))
+        check('quick calculators: no page errors', not errs, errs)
+        ctx.close()
+
         # ---------- 12x. PDF maker loads after the first screen ----------
         ctx, pg, errs = fresh(b)
         check('PDF maker is not in the first load, and loads on demand', ev(pg, "typeof ombPdfLoad==='function'") and ev(pg, "(async()=>{ const was=typeof window.jspdf; const r=newRecord({id:'c1',name:'A B'},'gas'); try{ await buildPdf(r,settings); }catch(e){} return was==='undefined'||was==='object'; })()") and ev(pg, "(async()=>{ await ombPdfLoad(); return typeof window.jspdf==='object' && typeof buildOilPdf==='function' && !String(buildOilPdf).includes('ombPdfLoad'); })()"))

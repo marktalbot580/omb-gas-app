@@ -922,7 +922,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v353';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v354';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1344,7 +1344,7 @@ function renderSettings(v) {
     </div>
     <h2>Tools</h2>
     <div class="card">
-      ${[['toolGas', 'Gas rate calculator'], ['toolPipe', 'Gas pipe sizing'], ['toolIv', 'Tightness test volume'], ['toolHeat', 'Heat loss and radiator sizing'], ...(typeof OT_TOOLS !== 'undefined' && doesOil() ? OT_TOOLS.map(([k, l]) => ['tool' + k[0].toUpperCase() + k.slice(1), l]) : [])].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
+      ${[['toolGas', 'Gas rate calculator'], ['toolPipe', 'Gas pipe sizing'], ['toolIv', 'Tightness test volume'], ['toolHeat', 'Heat loss and radiator sizing'], ['toolConv', 'Unit converter'], ['toolCombi', 'Combi hot water check'], ...(typeof OT_TOOLS !== 'undefined' && doesOil() ? OT_TOOLS.map(([k, l]) => ['tool' + k[0].toUpperCase() + k.slice(1), l]) : [])].map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
       <small class="muted">Hidden tools disappear from the Tools list. Hide all three and the Tools button leaves the home screen.</small>
     </div>
     <h2>Saved defect wording</h2>
