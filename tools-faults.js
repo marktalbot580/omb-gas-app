@@ -123,14 +123,20 @@ function fcRowsHtml() {
 }
 function fcView() {
   const s = fcState(), all = fcAll(), makes = [...new Set(all.map(x => x.make))].sort();
-  if (!window.FC_MANUALS) fcLoad().then(() => { if (ui.view === 'tools' && ui.tool === 'fault') { const y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(() => { });
+  if (!window.FC_MANUALS) fcLoad().then(() => {
+    if (ui.view !== 'tools' || ui.tool !== 'fault') return;
+    /* never redraw the screen under someone typing: that drops the box they are in and the keyboard with it */
+    const a = document.activeElement;
+    if (a && a.hasAttribute && a.hasAttribute('data-fc-q')) { const r = document.getElementById('fcRows'), l = document.getElementById('fcLoading'); if (r) r.innerHTML = fcRowsHtml(); if (l) l.remove(); }
+    else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  }).catch(() => { });
   const models = s.make ? fcModels(s.make) : [], cur = s.set ? s.set + '|' + s.mn : '';
   return `<h1>Fault codes</h1><p class="small muted" style="margin-top:0">From the manufacturer's installation manual or website, with the manual and page shown.</p>
     <div class="card">
       <label class="f"><span>Make</span><select data-fc-sel="make"><option value="">Choose a make</option>${makes.map(k => `<option ${k === s.make ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
       ${s.make ? `<label class="f"><span>Model</span><select data-fc-sel="model"><option value="">All ${esc(s.make)} models</option>${models.map(o => { const v = o.id + '|' + o.label; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(o.label)}</option>`; }).join('')}</select></label>` : ''}
-      <label class="f"><span>Fault code</span><input class="search" type="search" data-fc-q value="${esc(s.q)}" placeholder="e.g. F.28, L2 or 227" autocomplete="off" autocapitalize="characters"></label>
-      ${!window.FC_MANUALS ? '<p class="small muted">Loading the lists from the manuals…</p>' : ''}
+      <div class="f"><span>Fault code</span><input class="search" type="search" data-fc-q value="${esc(s.q)}" placeholder="e.g. F.28, L2 or 227" autocomplete="off" autocapitalize="characters" enterkeyhint="search"></div>
+      ${!window.FC_MANUALS ? '<p class="small muted" id="fcLoading">Loading the lists from the manuals…</p>' : ''}
     </div>
     <div id="fcRows">${fcRowsHtml()}</div>
     <p class="small muted">${esc(FC_GAPS)}</p>`;
@@ -140,6 +146,7 @@ document.addEventListener('input', e => {
   const t = e.target; if (!t.hasAttribute || ui.view !== 'tools' || !t.hasAttribute('data-fc-q')) return;
   fcState().q = t.value; const el = document.getElementById('fcRows'); if (el) el.innerHTML = fcRowsHtml();
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.hasAttribute && e.target.hasAttribute('data-fc-q')) { e.preventDefault(); e.target.blur(); } });
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.fcSel || ui.view !== 'tools') return; const s = fcState();
   if (t.dataset.fcSel === 'make') { s.make = t.value; s.set = ''; s.mn = ''; }

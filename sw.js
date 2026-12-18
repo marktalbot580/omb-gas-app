@@ -1,5 +1,5 @@
 // Offline cache so the form still opens with no signal on site.
-const CACHE = 'omb-gas-v356';
+const CACHE = 'omb-gas-v357';
 /* the receipt reader is big and rarely changes, so it is fetched only when first used and kept from one release to the next (rename if lib/ocr changes) */
 const OCR = 'omb-ocr-1';
 const FILES = ['./', 'index.html', 'theme.js', 'style.css', 'app.js', 'store.js', 'cal.js', 'diary.js', 'search.js', 'boilertol.js', 'tour.js', 'today.js', 'register.js', 'history.js', 'followup.js', 'commonfaults.js', 'desktop.js', 'suggest.js', 'dashboard.js', 'ocr.js', 'readers.js', 'money.js', 'timing.js', 'nav.js', 'data-tools.js', 'zip-backup.js', 'lib/fflate.min.js', 'addr.js', 'help.js', 'reminders.js', 'pdf-lazy.js', 'tools-oil.js', 'tools-manuals.js', 'tools-boilerinfo.js', 'tools.js', 'pipe-multi.js', 'tools-quick.js', 'tools-extra.js', 'tools-faults.js', 'fault-data.js', 'changelog.js', 'leg-config.js', 'svc-config.js', 'ac-config.js', 'oil-config.js', 'oform-config.js', 'pdf-oil.js', 'comm-config.js', 'quote-config.js', 'lib/xlsx.core.min.js', 'pdf-quote.js', 'sample.js', 'pdf-comm.js', 'warn-config.js', 'pdf.js', 'pdf-leg.js', 'pdf-svc.js', 'pdf-ac.js', 'pdf-warn.js', 'pdf-inv.js', 'pdf-stmt.js', 'pdf-tools.js', 'photos.js', 'config.js', 'cloud.js', 'manifest.json',

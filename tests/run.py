@@ -1095,6 +1095,10 @@ def run():
           ui.fc={make:'Worcester Bosch',set:'',q:'',mn:''}; render(); const op=[...document.querySelectorAll('[data-fc-sel=model] option')].map(x=>x.textContent); o.chips=op.length; o.uniq=new Set(op).size===op.length; return o })()""")
         check('fault codes from the manuals: every list names its manual file and page', fm['lists'] > 150 and fm['makes'] >= 9 and fm['cited'] and fm['page'], fm)
         check('fault codes: a code across many models, the model filter and boiler cards', fm['merged'] >= 2 and fm['wcard'] >= 1 and fm['chips'] > 20 and fm['uniq'], fm)
+        kb = ev(pg, """(async()=>{ delete window.FC_MANUALS; fcLoadP=null; fcAllC=null; document.querySelectorAll('script[src="fault-data.js"]').forEach(x=>x.remove());
+          ui.fc=null; ui.view='tools'; ui.tool='fault'; render(); const el=document.querySelector('[data-fc-q]'); el.focus(); el.value='F15'; el.dispatchEvent(new Event('input',{bubbles:true}));
+          await fcLoad(); await new Promise(r=>setTimeout(r,100)); return [document.contains(el), document.activeElement===el, el.value, /F15/.test(document.getElementById('fcRows').innerText), !document.getElementById('fcLoading'), el.parentNode.tagName] })()""")
+        check('fault codes: the box being typed in is not redrawn when the lists arrive (keyboard stays)', kb == [True, True, 'F15', True, True, 'DIV'], kb)
         ui_ok = ev(pg, """(()=>{ TL.work=true; for (const g of ['ng','lpg']) for (const on of [false,true]) { TL.pipe.gas=g; mpGet().on=on; ui.view='tools'; ui.tool='pipe'; try{ render(); }catch(e){ return g+on+': '+e } }
           for (const k of ['sv','fault','plate']){ ui.tool=k; try{ render(); }catch(e){ return k+': '+e } } return tlSections().length>=0 })()""")
         check('pipe sizing (both gases) and the new tool screens draw', ui_ok is True, ui_ok)
