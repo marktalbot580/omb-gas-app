@@ -4,6 +4,18 @@
 
 async function buildOilPdf(rec, s) { return buildOilKindPdf(rec, s, 'oil'); }
 async function buildTankPdf(rec, s) { return buildOilKindPdf(rec, s, 'tank'); }
+/* which registration numbers go on the PDF: oil forms show OFTEC, gas forms Gas Safe, and the general forms
+   (job sheet, cylinder, system cleanse) whichever the engineer has set, Gas Safe first */
+function ofRegs(rec, s) {
+  const tr = OFORM.of(rec) ? OFORM.trade(rec.type) : 'oil', gas = { biz: 'Gas Safe Register No: ' + (s.gasSafeReg || '________________'), sig: 'Gas Safe ID: ' + (s.gasSafeId || '________________'), foot: s.gasSafeReg ? 'Gas Safe No. ' + s.gasSafeReg : '' };
+  const oil = { biz: 'OFTEC Reg. No: ' + (s.oftecReg || '________________'), sig: 'OFTEC Reg. No: ' + (s.oftecReg || '________________'), foot: s.oftecReg ? 'OFTEC Reg. No. ' + s.oftecReg : '' };
+  if (tr === 'gas') return [gas];
+  if (tr === 'oil') return [oil];
+  const out = [];
+  if (s.gasSafeReg || s.gasSafeId) out.push(gas);
+  if (s.oftecReg) out.push(oil);
+  return out.length ? out : [s.workType === 'oil' ? oil : gas];
+}
 async function buildOFormPdf(rec, s) { return buildOilKindPdf(rec, s, 'form'); }
 
 async function buildOilKindPdf(rec, s, kind) {
@@ -21,7 +33,7 @@ async function buildOilKindPdf(rec, s, kind) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...GREY);
     doc.text(sp ? sp.foot : kind === 'oil' ? 'THIS RECORD SHOWS THE CHECKS CARRIED OUT ON THE OIL-FIRED APPLIANCE AT THE VISIT DATED ABOVE.' : 'THIS RECORD SHOWS THE CHECKS CARRIED OUT ON THE OIL STORAGE TANK AND SUPPLY PIPEWORK AT THE VISIT DATED ABOVE.', W / 2, H - 8.2, { align: 'center' });
     doc.setFontSize(6.8);
-    doc.text(`${s.businessName || ''}${s.oftecReg ? '  ·  OFTEC Reg. No. ' + s.oftecReg : ''}`, M, H - 4.2);
+    doc.text([s.businessName || '', ...ofRegs(rec, s).map(x => x.foot)].filter(Boolean).join('  ·  '), M, H - 4.2);
     doc.text(`${rec.ref}${pages > 1 ? `  ·  Page ${p} of ${pages}` : ''}`, W - M, H - 4.2, { align: 'right' });
   }
   doc.setProperties({ title: `${title} ${rec.ref}`, subject: rec.jobAddress, author: s.businessName || 'Your business' });
@@ -141,7 +153,7 @@ async function drawOilPdf(rec, s, lv, kind) {
   if (s.address) biz.push({ t: addrLine(s.address) });
   biz.push({ t: 'Tel: ' + (s.phone || blank) });
   if (s.email) biz.push({ t: s.email });
-  biz.push({ t: 'OFTEC Reg. No: ' + (s.oftecReg || blank), b: 1 });
+  ofRegs(rec, s).forEach(x => biz.push({ t: x.biz, b: 1 }));
   const site = [{ t: rec.customer.name, b: 1, fs: 8.6 }, { t: addrLine(rec.jobAddress || '') }];
   if (rec.customer.phone) site.push({ t: 'Tel: ' + rec.customer.phone });
   { const pc = typeof propContact === 'function' ? propContact((typeof customers !== 'undefined' ? customers : []).find(c => c.id === rec.customerId), rec.jobAddress) : null; if (pc && (pc.n || pc.p)) site.push({ t: 'Site contact: ' + [pc.n, pc.p].filter(Boolean).join('  Tel: ') }); }
@@ -254,7 +266,7 @@ async function drawOilPdf(rec, s, lv, kind) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...GREY); doc.text('Signature', x + 3, ly + 2.6);
     doc.setFontSize(7.6); doc.setTextColor(...INK); lines.forEach((t, i) => doc.text(t, x + 3, ly + 6 + i * 3.4));
   };
-  sigBox(M, 'ENGINEER', rec.engineerSig, ['Engineer: ' + (s.engineerName || blank), 'OFTEC Reg. No: ' + (s.oftecReg || blank), 'Date: ' + ukd(rec.inspectionDate)]);
+  sigBox(M, 'ENGINEER', rec.engineerSig, ['Engineer: ' + (s.engineerName || blank), ofRegs(rec, s).map(x => x.sig).join('  ·  '), 'Date: ' + ukd(rec.inspectionDate)]);
   const here = rec.customerPresent === 'Yes' && rec.customerSig;
   sigBox(M + sw + g3, 'CLIENT', here ? rec.customerSig : null, ['Client: ' + (here ? (rec.customerName || rec.customer.name) : rec.customer.name), 'Date: ' + ukd(rec.inspectionDate)], !here);
   return doc;

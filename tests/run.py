@@ -960,6 +960,40 @@ def run():
         check('oil forms: failed check needs fault details and marks the landlord check unsafe', ev(pg, """(()=>{ const r=newRecord({id:'c8',name:'A B'}, 'oillord'); r.f.leaks='FAIL'; const v=validate(r).map(x=>x.path); r.f.safe='NO'; return v.includes('f.leaks_d') && OFORM.stamp(r) && OFORM.failCount(r)===1; })()"""))
         check('oil forms: warning notice stamps when immediately dangerous', ev(pg, "(()=>{ const r=newRecord({id:'c8',name:'A B'}, 'oilwarn'); r.f.cls='Immediately dangerous'; return OFORM.stamp(r); })()"))
         check('oil forms: Mr Smith greeting still used', ev(pg, "greetName('Mr John Smith')==='Mr Smith'"))
+        # v360: job sheet, unvented cylinder and system cleanse (same engine), commissioning back, Gas Safe to-dos, boiler installation job
+        for t in ['jobsheet', 'unvented', 'cleanse']:
+            o = res.get(t) or {}
+            check(f'new form {t}: every step draws', o.get('drew') == o.get('n') and not res.get(t + '_err'), res.get(t + '_err'))
+            check(f'new form {t}: blank form lists what is missing, filled form is complete', o.get('missing', 0) > 3 and o.get('left') == [], o)
+            check(f'new form {t}: PDF builds', o.get('pdf', 0) > 3000, res.get(t + '_pdf'))
+        check('new forms: shown for gas and for oil, with the commissioning checklist for gas', ev(pg, "['jobsheet','unvented','cleanse','commission'].every(recOn) && REC_HOME.some(x=>x[0]==='commission')"))
+        check('new forms: Gas Safe number on the PDF for a gas engineer', ev(pg, "(()=>{ const r=newRecord({id:'c9',name:'A'}, 'jobsheet'); const g=ofRegs(r,settings); return g.length>=1 && /Gas Safe/.test(g[0].biz) && OFORM.trade('jobsheet')==='any' && /OFTEC/.test(ofRegs(newRecord({id:'c9',name:'A'}, 'oillord'),settings)[0].biz); })()"))
+        check('new forms: job sheet not safe stamps the PDF', ev(pg, "(()=>{ const r=newRecord({id:'c9',name:'A'}, 'jobsheet'); r.f.safe='NO'; return OFORM.stamp(r) && validate(r).some(x=>x.path==='f.warnIssued'); })()"))
+        g = ev(pg, """(()=>{ const r=newRecord({id:'c10',name:'Mrs Gas'}, 'commission'); r.jobAddress='2 Flue St, Lincoln'; r.status='complete'; r.inspectionDate=todayISO(); r.make='Vaillant'; r.model='ecoTEC plus 832'; persistRec(r);
+          const out={ before: afterTodo().length };
+          r.gsNotify='Yes'; r.wtyReg='Yes'; persistRec(r); out.both=afterTodo().length; ui.view='home'; render(); out.today=document.querySelector('#view').innerText.includes('Notify Gas Safe');
+          out.copy=afterCopyText(r); out.due=gsDue(r)===addDays(todayISO(),30);
+          ui.rec=r; ui.job=null; ui.view='form'; ui.step=stepsOf(r).length-1; render(); out.card=!!document.querySelector('[data-act=gsDone]') && !!document.querySelector('[data-act=wtyDone]');
+          r.gsDone=todayISO(); r.wtyDone=todayISO(); persistRec(r); out.after=afterTodo().length; return out; })()""")
+        check('Gas Safe: nothing to do until the engineer says Yes', g.get('before') == 0 and g.get('both') == 2, g)
+        check('Gas Safe: waits on the Today screen and the Review step, due in 30 days', g.get('today') and g.get('card') and g.get('due'), g)
+        check('Gas Safe: copy text has the customer, address and boiler', 'Mrs Gas' in g.get('copy', '') and '2 Flue St' in g.get('copy', '') and 'ecoTEC' in g.get('copy', ''), g.get('copy'))
+        check('Gas Safe: ticking done clears the to-do list', g.get('after') == 0, g)
+        f = ev(pg, """(()=>{ const cust={id:'c11',name:'Mr Fill'}; customers.push({id:'c11',name:'Mr Fill',properties:['3 Pipe Rd']});
+          const s=newRecord(cust,'service'); s.jobAddress='3 Pipe Rd'; s.status='complete'; s.inspectionDate='2026-01-05'; s.make='Ideal'; s.model='Logic C30'; s.gc='47-348-56'; persistRec(s);
+          const j=newRecord(cust,'jobsheet'); j.jobAddress='3 Pipe Rd'; persistRec(j); ofPrefill(j);
+          const jid=uid(); const c=newRecord(cust,'commission'); c.jobId=jid; c.jobAddress='3 Pipe Rd'; c.make='Worcester Bosch'; c.model='Greenstar 4000'; c.cleanerBrand='Fernox'; c.cleanerProduct='Cleaner F3'; c.inhibBrand='Sentinel'; c.inhibProduct='X100 Inhibitor'; c.filter='Fitted'; persistRec(c);
+          const k=newRecord(cust,'cleanse'); k.jobId=jid; k.jobAddress='3 Pipe Rd'; persistRec(k); ofPrefill(k);
+          return { jm:j.f.make, jmod:j.f.model, jgc:j.f.gc, kb:k.f.boiler, kc:k.f.cleanerBrand, ki:k.f.inhibProduct, kf:k.f.filter }; })()""")
+        check('job sheet fills the boiler from the last visit', f.get('jm') == 'Ideal' and f.get('jmod') == 'Logic C30' and f.get('jgc') == '47-348-56', f)
+        check('cleanse record fills from the commissioning checklist', f.get('kb') == 'Worcester Bosch Greenstar 4000' and f.get('kc') == 'Fernox' and f.get('ki') == 'X100 Inhibitor' and f.get('kf') == 'Fitted today', f)
+        b = ev(pg, """(()=>{ const q=newRecord({id:'c12',name:'Ms Quote'},'quote'); q.jobAddress='4 New Rd'; q.status='complete'; q.qStatus='accepted'; persistRec(q); customers.push({id:'c12',name:'Ms Quote',properties:['4 New Rd']});
+          ui.view='invoices'; const btn=document.createElement('button'); btn.dataset.act='quoBook'; btn.dataset.id=q.id; calAct('quoBook', btn);
+          const types=[...ui.book.types]; ui.book.time='09:00'; bkStart(); const m=jobRecs()||[ui.rec];
+          return { types, forms:m.map(typeOf), noInv:m.every(r=>r.noInvoice && r.fromQuote===q.id), label:bkLabel({types:['install']}) }; })()""")
+        check('install job: booked from a quote as a Boiler installation', b.get('types') == ['install'] and b.get('label') == 'Boiler installation', b)
+        check('install job: opens the commissioning checklist and the cleanse record, invoiced from the quote', b.get('forms') == ['commission', 'cleanse'] and b.get('noInv'), b)
+        check('install job: the Gas Safe question is asked once for the visit', ev(pg, "(()=>{ const d=document.createElement('div'); d.innerHTML=afterCards(jobRecs()); return d.querySelectorAll('[data-act=gsSet]').length===2 && d.querySelectorAll('[data-act=wtySet]').length===2; })()"))
         # settings page shows the work type and OFTEC number
         ev(pg, "ui.view='settings'; ui.sTab='services'; render()")
         check('settings has the work type choice', ev(pg, "document.querySelectorAll('[data-wt]').length===3"))

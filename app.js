@@ -106,7 +106,7 @@ const blankDefect = () => ({ text: '', cls: '', action: '' });
 const DEFAULT_SETTINGS = {
   businessName: '', logo: '', accent: '#c9a24b', refPrefix: 'REC', updated: 0, address: '', phone: '', email: '',
   gasSafeReg: '', engineerName: '', gasSafeId: '', engSig: '', syncUrl: '', syncToken: '', gasSafeLogo: '', gasSafeLogoAR: 1,
-  priceGas: '', priceSvc: '', priceLeg: '', priceAc: '', priceCom: '', priceOil: '', priceTank: '', priceOilInst: '', priceOilLord: '', oftecReg: '', workType: 'gas', theme: 'auto', recOil: 'on', recOilTank: 'on', quoteIncluded: QUO.DEFAULT_INCLUDED, quoteTerms: QUO.DEFAULT_TERMS, qItemsText: '', qList: [], qMarkup: {}, qMarkupDef: '30', discType: '£', discValue: '',
+  priceGas: '', priceSvc: '', priceLeg: '', priceAc: '', priceCom: '', priceOil: '', priceTank: '', priceOilInst: '', priceOilLord: '', priceCln: '', priceUnv: '', oftecReg: '', workType: 'gas', theme: 'auto', recOil: 'on', recOilTank: 'on', quoteIncluded: QUO.DEFAULT_INCLUDED, quoteTerms: QUO.DEFAULT_TERMS, qItemsText: '', qList: [], qMarkup: {}, qMarkupDef: '30', discType: '£', discValue: '',
   invPrefix: 'INV-', invNext: '1', invDigits: '3', payDays: '14', vatReg: 'Yes', vatRate: '20', vatNumber: '', vatQtr: '2', yearDay: '6', yearMonth: '4',
   bankName: '', accName: '', sortCode: '', accNo: '', invFooter: 'Thank you for your business.',
   remText: '', qChaseText: '', invRemText: '', invAsk: 'on', invHead: 'Work and materials', logoBg: 'white', calOn: 'on', calHome: 'on', calMins: '60', recGas: 'on', recService: 'on', recLeg: 'on', recAc: 'on', recQuote: 'on', remDays: '56', toolGas: 'on', toolPipe: 'on', toolIv: 'on', toolHeat: 'on'
@@ -792,6 +792,7 @@ function renderPick(v) {
     ${pk.customer ? `<div class="card"><div class="t">${esc(pk.customer.name)}</div></div>` : ''}
     ${!recOn('gas') ? '' : opt('gas', 'Gas safety record', 'Landlord gas safety check')}
     ${!recOn('service') ? '' : opt('service', 'Boiler service record', 'Service or repair of a gas boiler')}
+    ${!recOn('commission') ? '' : opt('commission', 'Boiler commissioning checklist', 'A new boiler fitted and commissioned')}
     ${!recOn('legionella') ? '' : opt('legionella', 'Legionella risk assessment', 'Hot and cold water system checks')}
     ${!recOn('aircon') ? '' : opt('aircon', 'Air conditioning commissioning', 'Install and commissioning report for an AC system')}
     ${!recOn('oil') ? '' : opt('oil', 'Oil boiler service record', 'Service, commissioning or repair of an oil boiler')}
@@ -801,6 +802,7 @@ function renderPick(v) {
     ${!recOn('gquote') ? '' : opt('gquote', 'Quote for any job', 'Bathrooms, radiators, repairs and any other work')}
     ${T.gas && !T.service ? `<div class="notice">Doing a gas safety check? Tick <b>Boiler service record</b> as well to complete both forms in one go – the boiler details from the gas check are copied across.</div>` : ''}
     ${recOn('gas') && recOn('service') && recOn('legionella') ? `<button class="btn block" data-act="pickAll">Landlord visit: gas check, boiler service &amp; Legionella</button>` : ''}
+    ${recOn('commission') && recOn('cleanse') ? `<button class="btn block" data-act="pickInstall" style="margin-top:8px">Boiler installation: commissioning &amp; system cleanse</button>` : ''}
     <div style="height:10px"></div>
     <button class="btn gold block" data-act="pickGo" ${n ? '' : 'disabled'}>${n > 1 ? `Start ${n} forms (${n} PDFs)` : 'Start'}</button>
     <div style="height:10px"></div>
@@ -922,7 +924,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v359';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v360';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1157,7 +1159,7 @@ function renderSettings(v) {
     <h2>Services you offer</h2>
     <div class="card">
       <div class="f"><span>What work do you do? Tick all that apply</span>${[['gas', 'Gas', doesGas()], ['oil', 'Oil', doesOil()], ['ac', 'Air conditioning', settings.recAc !== 'off']].map(([k, l, on]) => `<label class="wt"><input type="checkbox" data-wt="${k}" ${on ? 'checked' : ''}><b>${l}</b></label>`).join('')}<small class="muted">Only the forms and tools for your work are shown. Records you have already made stay in your list.</small></div>
-      ${[['recGas', 'Gas safety record'], ['recService', 'Boiler service record'], ['recOil', 'Oil boiler service record'], ['recOilTank', 'Oil tank check'], ['recOilComp', 'Oil installation completion report'], ['recOilLord', 'Landlord oil check'], ['recOilWarn', 'Oil warning notice'], ['recOilRisk', 'Oil tank risk assessment'], ['recOilCond', 'Condensing boiler assessment'], ['recLeg', 'Legionella risk assessment'], ['recQuote', 'Boiler quote'], ['recGQuote', 'Quote for any job']].filter(([k]) => { const t = Object.keys(REC_KEYS).find(x => REC_KEYS[x] === k); return !(!doesGas() && GAS_ONLY.includes(t)) && !(!doesOil() && OIL_ONLY.includes(t)) && !(workType() === 'ac' && t === 'quote'); }).map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
+      ${[['recGas', 'Gas safety record'], ['recService', 'Boiler service record'], ['recJob', 'Breakdown / repair job sheet'], ['recCom', 'Boiler commissioning checklist'], ['recCln', 'System cleanse record'], ['recUnv', 'Unvented cylinder service'], ['recOil', 'Oil boiler service record'], ['recOilTank', 'Oil tank check'], ['recOilComp', 'Oil installation completion report'], ['recOilLord', 'Landlord oil check'], ['recOilWarn', 'Oil warning notice'], ['recOilRisk', 'Oil tank risk assessment'], ['recOilCond', 'Condensing boiler assessment'], ['recLeg', 'Legionella risk assessment'], ['recQuote', 'Boiler quote'], ['recGQuote', 'Quote for any job']].filter(([k]) => { const t = Object.keys(REC_KEYS).find(x => REC_KEYS[x] === k); return !(!doesGas() && GAS_ONLY.includes(t)) && !(!doesOil() && OIL_ONLY.includes(t)) && !(workType() === 'ac' && (t === 'quote' || ANY_TRADE.includes(t))); }).map(([k, l]) => `<label class="f"><span>${l}</span><select data-s="${k}"><option value="on" ${settings[k] === 'off' ? '' : 'selected'}>Show</option><option value="off" ${settings[k] === 'off' ? 'selected' : ''}>Hide</option></select></label>`).join('')}
       <small class="muted">Hidden types leave the home screen and the “Forms for this visit” list. Records you have already made stay in your list. Turn one back on any time.</small>
     </div>
     </div>
@@ -1174,6 +1176,7 @@ function renderSettings(v) {
       ${f('priceSvc', 'Boiler service (£)', { mode: 'decimal' })}
       ${f('priceLeg', 'Legionella risk assessment (£)', { mode: 'decimal' })}
       ${f('priceAc', 'Air conditioning commissioning (£)', { mode: 'decimal' })}
+      ${workType() === 'ac' ? '' : (doesGas() ? f('priceCom', 'Boiler commissioning (£)', { mode: 'decimal' }) : '') + f('priceCln', 'System cleanse (£)', { mode: 'decimal' }) + f('priceUnv', 'Unvented cylinder service (£)', { mode: 'decimal' })}
       ${!doesOil() ? '' : f('priceOil', 'Oil boiler service (£)', { mode: 'decimal' }) + f('priceTank', 'Oil tank check (£)', { mode: 'decimal' }) + f('priceOilInst', 'Oil installation completion (£)', { mode: 'decimal' }) + f('priceOilLord', 'Landlord oil check (£)', { mode: 'decimal' })}
     </div>
     <h2>Combined service discount</h2>
@@ -1777,7 +1780,7 @@ function stepSign() {
     <div class="sigactions"><span class="small muted">Use your finger</span><button data-act="sigClear" data-key="${key}">Clear</button></div></div>`;
   return `
     <div class="card">
-      <p class="small muted" style="margin-top:0">Engineer: <b style="color:var(--txt)">${esc(settings.engineerName || '(set in Settings)')}</b>${isOil(r) || isTank(r) || isOF(r) ? ` · OFTEC reg <b style="color:var(--txt)">${esc(settings.oftecReg || '(set in Settings)')}</b>` : isLeg(r) || isAc(r) ? '' : ` · Gas Safe ID <b style="color:var(--txt)">${esc(settings.gasSafeId || '(set in Settings)')}</b>`}</p>
+      <p class="small muted" style="margin-top:0">Engineer: <b style="color:var(--txt)">${esc(settings.engineerName || '(set in Settings)')}</b>${isOil(r) || isTank(r) || (isOF(r) && OFORM.trade(r.type) === 'oil') || (isOF(r) && OFORM.trade(r.type) === 'any' && !doesGas()) ? ` · OFTEC reg <b style="color:var(--txt)">${esc(settings.oftecReg || '(set in Settings)')}</b>` : isLeg(r) || isAc(r) ? '' : ` · Gas Safe ID <b style="color:var(--txt)">${esc(settings.gasSafeId || '(set in Settings)')}</b>`}</p>
       ${sig('engineerSig', "Engineer's signature", true)}
       ${settings.engSig && !r.engineerSig ? `<button type="button" class="btn block" style="margin-bottom:10px" data-act="engSigUse">Use my saved signature</button>` : ''}
       <button type="button" class="item tog ${settings.engSig ? 'on' : ''}" data-act="engSigTog" style="margin-bottom:0"><span class="box"></span><span><span class="t">Remember my signature</span><span class="s" style="display:block">${settings.engSig ? 'Saved – it is added to your new forms automatically. Tap to remove it.' : 'Sign above, then tick to add it to all your future forms automatically.'}</span></span></button>
@@ -1866,13 +1869,14 @@ async function sendSel() {
 /* open the email app without leaving the page (a plain location change leaves a blank screen in some browsers, e.g. Firefox with no mail app set) */
 const mailAddr = a => encodeURIComponent(String(a || '').trim()).replace(/%40/g, '@').replace(/%2C/g, ',');
 /* which record types show on the home screen and in the visit picker (Settings → Business → Services you offer) */
-const REC_KEYS = { gas: 'recGas', service: 'recService', legionella: 'recLeg', aircon: 'recAc', oil: 'recOil', oiltank: 'recOilTank', oilcomp: 'recOilComp', oillord: 'recOilLord', oilwarn: 'recOilWarn', oilrisk: 'recOilRisk', oilcond: 'recOilCond', quote: 'recQuote', gquote: 'recGQuote' };
+const REC_KEYS = { gas: 'recGas', service: 'recService', legionella: 'recLeg', aircon: 'recAc', oil: 'recOil', oiltank: 'recOilTank', oilcomp: 'recOilComp', oillord: 'recOilLord', oilwarn: 'recOilWarn', oilrisk: 'recOilRisk', oilcond: 'recOilCond', commission: 'recCom', jobsheet: 'recJob', unvented: 'recUnv', cleanse: 'recCln', quote: 'recQuote', gquote: 'recGQuote' };
 /* what work do you do: Gas (default), Oil, or Both. Oil leaves out the gas-only forms; Gas leaves out the oil forms. */
 const workType = () => (['oil', 'both', 'ac'].includes(settings.workType) ? settings.workType : 'gas');   // 'ac' = air conditioning without gas or oil
 const doesGas = () => ['gas', 'both'].includes(workType()), doesOil = () => ['oil', 'both'].includes(workType());
-const GAS_ONLY = ['gas', 'service', 'commission'], OIL_ONLY = ['oil', 'oiltank', ...OFORM.TYPES];
-const recOn = t => (!doesGas() && GAS_ONLY.includes(t)) || (!doesOil() && OIL_ONLY.includes(t)) || (workType() === 'ac' && t === 'quote') ? false : settings[REC_KEYS[t]] !== 'off';
-const REC_HOME = [['gas', '+ New Gas Safety Record'], ['service', '+ New Boiler Service Record'], ['legionella', '+ New Legionella Risk Assessment'], ['aircon', '+ New Air Conditioning Commissioning'], ['oil', '+ New Oil Boiler Service Record'], ['oiltank', '+ New Oil Tank Check'], ['oilcomp', '+ New Oil Installation Completion'], ['oillord', '+ New Landlord Oil Check'], ['oilwarn', '+ New Oil Warning Notice'], ['oilrisk', '+ New Oil Tank Risk Assessment'], ['oilcond', '+ New Condensing Boiler Assessment'], ['quote', '+ New Boiler Quote'], ['gquote', '+ New Quote (any job)']];
+const GAS_ONLY = ['gas', 'service', 'commission', ...OFORM.TYPES.filter(t => OFORM.trade(t) === 'gas')], OIL_ONLY = ['oil', 'oiltank', ...OFORM.TYPES.filter(t => OFORM.trade(t) === 'oil')];
+const ANY_TRADE = OFORM.TYPES.filter(t => OFORM.trade(t) === 'any');   // job sheet, cylinder, system cleanse: for gas or oil engineers, not air conditioning only
+const recOn = t => (!doesGas() && GAS_ONLY.includes(t)) || (!doesOil() && OIL_ONLY.includes(t)) || (workType() === 'ac' && (t === 'quote' || ANY_TRADE.includes(t))) ? false : settings[REC_KEYS[t]] !== 'off';
+const REC_HOME = [['gas', '+ New Gas Safety Record'], ['service', '+ New Boiler Service Record'], ['jobsheet', '+ New Breakdown / Repair Job Sheet'], ['commission', '+ New Boiler Commissioning Checklist'], ['cleanse', '+ New System Cleanse Record'], ['unvented', '+ New Unvented Cylinder Service'], ['legionella', '+ New Legionella Risk Assessment'], ['aircon', '+ New Air Conditioning Commissioning'], ['oil', '+ New Oil Boiler Service Record'], ['oiltank', '+ New Oil Tank Check'], ['oilcomp', '+ New Oil Installation Completion'], ['oillord', '+ New Landlord Oil Check'], ['oilwarn', '+ New Oil Warning Notice'], ['oilrisk', '+ New Oil Tank Risk Assessment'], ['oilcond', '+ New Condensing Boiler Assessment'], ['quote', '+ New Boiler Quote'], ['gquote', '+ New Quote (any job)']];
 /* wording of the quote chase email / text (editable in Settings → Messages → Quote chasing). {name} {address} {ref} {business} {signoff} are filled in */
 const QCHASE_DEFAULT = 'Hi {name},\n\nI just wanted to check that you received my quote for your new boiler at {address}. If you have any questions, or would like to go ahead, just let me know and I will arrange a date for the installation.\n\nKind regards,\n{signoff}';
 function chaseText(q) {
@@ -1955,7 +1959,8 @@ function stepReview() {
       ${issues.map(x => `<button class="issue" data-act="goIssue" data-id="${x.rec.id}" data-step="${x.step}" data-app="${x.app ?? ''}">${multi ? esc(FORM_SHORT[typeOf(x.rec)]) + ': ' : ''}${esc(x.label)}</button>`).join('')}</div>` : ''}
     ${w.map(x => `<div class="notice">${esc(x)}</div>`).join('')}
     ${m.map(r => `<div class="card">${multi ? `<div class="t" style="font-weight:700;color:var(--gold2);margin-bottom:8px">${esc(formName(r))}</div>` : ''}<dl class="kv">${recSummary(r)}</dl></div>`).join('')}
-    ${billable(m).length && noInv(m) ? `<div class="notice">No invoice for this job – it counts as complete. (Change this under More options.)</div>` : ''}
+    ${typeof afterCards === 'function' ? afterCards(m) : ''}
+    ${billable(m).length && noInv(m) ? `<div class="notice">${m.some(x => x.fromQuote) ? 'This job was booked from a quote, so invoice it from the quote. These forms do not make a second invoice.' : 'No invoice for this job – it counts as complete.'} (Change this under More options.)</div>` : ''}
     ${made ? sendCard(m) : `<button class="btn gold block" data-act="makePdf" ${issues.length || needWarn.length ? 'disabled' : ''}>${ui.rec.status === 'draft' ? 'Create documents' : 'Open documents'}</button>
       <p class="small muted">${ui.rec.status === 'draft' ? `Makes the signed PDF${multi ? 's' : ''}${billable(m).length ? ' and the invoice' : ''}, ready to send.` : `Your finished document${multi ? 's are' : ' is'} already saved. This opens ${multi ? 'them' : 'it'} ready to view and send.`}</p>`}
     <div style="height:14px"></div>
@@ -2406,6 +2411,41 @@ function oilFinish() {
   </div>`;
 }
 
+/* the job sheet and the system cleanse record: never retype the boiler. The job sheet takes it from the last record at the
+   same address; the cleanse record takes the boiler, cleaner, inhibitor and filter from the commissioning checklist of the same visit. */
+const sameAddrCust = (r, x) => String(x.jobAddress || '').trim().toLowerCase() === String(r.jobAddress || '').trim().toLowerCase() && !!String(r.jobAddress || '').trim()
+  && ((r.customerId && x.customerId === r.customerId) || String((x.customer || {}).name || '').trim().toLowerCase() === String((r.customer || {}).name || '').trim().toLowerCase());
+function boilerOf(x) {
+  const t = typeOf(x);
+  if (t === 'service' || t === 'commission') return (x.make || x.model) ? { make: (t === 'service' ? SVC : COM).makeText(x) || '', model: x.model || '', gc: x.gc || '', serial: x.serial || '' } : null;
+  if (t === 'gas') { const a = (x.appliances || []).slice(0, +x.applianceCount || 1).find(a => isBoilerType(a.type) && (a.manufacturer || a.model)); return a ? { make: a.manufacturer || '', model: a.model || '', gc: a.gc || '', serial: a.serial || '' } : null; }
+  if (t === 'jobsheet' && x.f && (x.f.make || x.f.model) && /boiler/i.test(x.f.appType || '')) return { make: OFORM.val(x, 'make'), model: x.f.model || '', gc: x.f.gc || '', serial: x.f.serial || '', appType: x.f.appType };
+  return null;
+}
+function ofPick(f, k, v, list) { if (!v) return; const hit = list.find(o => o.toLowerCase() === String(v).toLowerCase() || o.toLowerCase().replace(/-/g, ' ') === String(v).toLowerCase().replace(/-/g, ' ')); if (hit && hit !== 'Other') { f[k] = hit; f[k + 'Other'] = ''; } else { f[k] = 'Other'; f[k + 'Other'] = v; } }
+function ofPrefill(r) {
+  if (!r || !r.f || r.ofFilled || settings.autoCopy === 'off') return false;
+  const t = typeOf(r), f = r.f, makes = (OFORM.fieldsOf(r).find(x => x.k === 'make') || {}).o || [];
+  if (t === 'jobsheet' && !f.make && !f.model) {
+    const src = records.filter(x => x.id !== r.id && x.status === 'complete' && sameAddrCust(r, x) && boilerOf(x)).sort((a, b) => String(b.inspectionDate).localeCompare(String(a.inspectionDate)))[0];
+    if (!src) return false;
+    const b = boilerOf(src);
+    if (!f.appType) f.appType = b.appType || (typeOf(src) === 'oil' ? 'Oil boiler' : 'Gas boiler');
+    ofPick(f, 'make', b.make, makes); f.model = b.model; f.gc = b.gc; f.serial = b.serial;
+    r.ofFilled = true; persistRec(r); toast('Boiler details filled in from the last visit – check them'); return true;
+  }
+  if (t === 'cleanse') {
+    const com = mates(r).find(x => x.id !== r.id && typeOf(x) === 'commission') || records.filter(x => x.id !== r.id && typeOf(x) === 'commission' && x.inspectionDate === r.inspectionDate && sameAddrCust(r, x))[0];
+    if (!com || f.cleanerBrand || f.inhibBrand || f.boiler) return false;
+    f.boiler = [COM.makeText(com), com.model].filter(Boolean).join(' ');
+    if (!f.why) f.why = 'New boiler on an existing system';
+    ofPick(f, 'cleanerBrand', com.cleanerBrand, ['Fernox', 'Sentinel', 'Adey', 'Other']); f.cleanerProduct = com.cleanerProduct || '';
+    ofPick(f, 'inhibBrand', com.inhibBrand, ['Fernox', 'Sentinel', 'Adey', 'Other']); f.inhibProduct = com.inhibProduct || '';
+    if (com.filter === 'Fitted') f.filter = 'Fitted today'; else if (com.filter === 'Pre-existing') f.filter = 'Already fitted, cleaned';
+    r.ofFilled = true; persistRec(r); if (f.boiler || f.cleanerBrand) toast('Filled in from the commissioning checklist – check it'); return true;
+  }
+  return false;
+}
 /* ---------- the oil forms described in oform-config.js ---------- */
 function ofField(fd) {
   const r = ui.rec, p = OFORM.path(fd);
@@ -2424,6 +2464,7 @@ function ofField(fd) {
 function ofStep(i) {
   const sp = OFORM.of(ui.rec), sec = sp.sections[i];
   if (!sec) return '';
+  if (i === 0) ofPrefill(ui.rec);
   const warn = i === 0 && sp.stamp(ui.rec) ? '' : '';
   return `${warn}<div class="card">${sec.fields.map(ofField).join('')}</div>`;
 }
@@ -2657,6 +2698,8 @@ function svcFinish() {
 /* ---------- invoices ---------- */
 const SVC_PRICE = { gas: 'priceGas', service: 'priceSvc', legionella: 'priceLeg', aircon: 'priceAc', commission: 'priceCom', oil: 'priceOil', oiltank: 'priceTank', oilcomp: 'priceOilInst', oillord: 'priceOilLord' };
 const INV_DESC = { gas: 'Landlord gas safety check and record', service: 'Gas boiler service', legionella: 'Legionella risk assessment', aircon: 'Air conditioning commissioning', commission: 'Boiler commissioning', oil: 'Oil boiler service', oiltank: 'Oil tank check', oilcomp: 'Oil heating installation', oillord: 'Landlord oil installation check and record' };
+/* the job sheet, cylinder and cleanse forms bring their own invoice wording and price setting */
+Object.entries(OFORM.SPECS).forEach(([k, sp]) => { if (sp.trade && sp.desc && !INV_DESC[k]) INV_DESC[k] = sp.desc; if (sp.trade && sp.price && !SVC_PRICE[k]) SVC_PRICE[k] = sp.price; });
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const priceStr = v => (numOf(v) > 0 ? numOf(v).toFixed(2) : '');
 const nothingOwed = i => { const T = invTotals(i); return T.received > 0 && T.balance <= 0; };
@@ -3220,6 +3263,7 @@ document.addEventListener('click', async e => {
     case 'newRec': ui.pick = { types: { [b.dataset.type]: true }, customer: null }; if (b.dataset.type === 'quote' || b.dataset.type === 'gquote') { startJob(); break; } ui.view = 'pick'; render(); break;
     case 'pickToggle': ui.pick.types[b.dataset.t] = !ui.pick.types[b.dataset.t]; render(); break;
     case 'pickAll': ui.pick.types = { gas: true, service: true, legionella: true }; render(); break;
+    case 'pickInstall': ui.pick.types = { commission: true, cleanse: true }; render(); break;
     case 'pickGo': startJob(); break;
     case 'pickCancel': ui.pick = null; ui.view = ui.cust && ui.pickFromCust ? 'custEdit' : 'home'; ui.pickFromCust = false; render(); break;
     case 'openRec': {

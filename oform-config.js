@@ -177,6 +177,9 @@ const OFORM = (() => {
   SPECS.oilcond.sections[1].fields[4].when = ['', r => ['flueOk', 'condOk', 'routeOk', 'costOk'].some(k => r[k] === 'NO')];
 
   const TYPES = Object.keys(SPECS);
+  /* the gas and general forms in gform-config.js use the same engine: add(key, spec). trade is 'oil' (default), 'gas' or 'any' */
+  const add = (k, sp) => { SPECS[k] = sp; if (!TYPES.includes(k)) TYPES.push(k); };
+  const trade = k => (SPECS[k] && SPECS[k].trade) || 'oil';
   const of = r => (r && SPECS[r.type]) || null;
   const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const path = fd => (fd.top ? fd.k : 'f.' + fd.k);
@@ -215,11 +218,13 @@ const OFORM = (() => {
   function warnings(rec, s) {
     const w = [];
     if (!s.address || !s.phone || !s.engineerName) w.push('Business and engineer details are missing in Settings – they will be blank on the PDF.');
-    if (!s.oftecReg) w.push('Your OFTEC registration number is not set in Settings – it will be blank on the PDF.');
+    const tr = trade(rec.type);
+    if (tr === 'oil' && !s.oftecReg) w.push('Your OFTEC registration number is not set in Settings – it will be blank on the PDF.');
+    if (tr === 'gas' && (!s.gasSafeReg || !s.gasSafeId)) w.push('Your Gas Safe number or ID card number is not set in Settings – it will be blank on the PDF.');
     if (!rec.customer.email) w.push('No customer email – you can still share the PDF from your phone.');
     if (failCount(rec) && rec.f.safe === 'YES') w.push('A check has failed but the installation is marked safe to use – check this is right.');
     return w;
   }
 
-  return { SPECS, TYPES, of, steps, visible, val, fieldsOf, path, blank, failCount, stamp, validate, warnings, PFN, YN, YNNA };
+  return { SPECS, TYPES, add, trade, of, steps, visible, val, fieldsOf, path, blank, failCount, stamp, validate, warnings, PFN, YN, YNNA };
 })();

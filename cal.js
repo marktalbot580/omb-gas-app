@@ -3,7 +3,7 @@
 'use strict';
 
 /* ---------- calendar: appointments kept on this phone ---------- */
-const BK_TYPES = [['gas', 'Gas safety check'], ['service', 'Boiler service'], ['legionella', 'Legionella risk assessment'], ['aircon', 'Air conditioning'], ['oil', 'Oil boiler service'], ['oiltank', 'Oil tank check'], ['oilcomp', 'Oil installation'], ['oillord', 'Landlord oil check'], ['quote', 'Boiler quote'], ['other', 'Other job']];
+const BK_TYPES = [['gas', 'Gas safety check'], ['service', 'Boiler service'], ['jobsheet', 'Breakdown / repair'], ['install', 'Boiler installation'], ['unvented', 'Unvented cylinder service'], ['legionella', 'Legionella risk assessment'], ['aircon', 'Air conditioning'], ['oil', 'Oil boiler service'], ['oiltank', 'Oil tank check'], ['oilcomp', 'Oil installation'], ['oillord', 'Landlord oil check'], ['quote', 'Boiler quote'], ['other', 'Other job']];
 const calOn = () => settings.calOn !== 'off';
 /* a UK mobile number (07… or +44 7…): only these get the on my way text */
 const isMobileNo = p => /^(?:\+?44|0)7\d{9}$/.test(String(p || '').replace(/\(0\)/, '').replace(/[^\d+]/g, ''));
@@ -222,7 +222,7 @@ function bkForms(B) {
   let list = records.filter(r => ids.has(r.id));
   if (!list.length && B.status === 'done' && B.date && (B.customerId || B.name)) {   // only finished older appointments, and never forms another appointment already owns
     const owned = new Set(); bookings.forEach(x => { if (x.id !== B.id) { (x.recIds || []).forEach(i => owned.add(i)); if (x.fromQuote) owned.add(x.fromQuote); } });
-    const nm = String(B.name || '').trim().toLowerCase(), want = (B.types || []).filter(t => t !== 'other');
+    const nm = String(B.name || '').trim().toLowerCase(), want = (B.types || []).flatMap(t => t === 'install' ? ['commission', 'cleanse'] : t === 'other' ? [] : [t]);
     list = records.filter(r => !owned.has(r.id) && r.inspectionDate === B.date && (B.customerId ? r.customerId === B.customerId : String((r.customer || {}).name || '').trim().toLowerCase() === nm) && (!want.length || want.includes(typeOf(r))));
   }
   return list;
@@ -243,7 +243,7 @@ function renderBook(v) {
   v.innerHTML = `<h1>${isNew ? 'Schedule in' : B.quick ? 'Other job' : 'Appointment'}</h1>
     ${top}
     <h2 style="margin-top:${top ? '14px' : '0'}">What is the job?</h2>
-    ${(B.quick ? [] : BK_TYPES).filter(([k]) => k === 'other' || recOn(k) || B.types.includes(k)).map(([k, l]) => `<button type="button" class="item tog ${B.types.includes(k) ? 'on' : ''}" data-act="bookType" data-t="${k}"><span class="box"></span><span class="t">${l}</span></button>`).join('')}
+    ${(B.quick ? [] : BK_TYPES).filter(([k]) => k === 'other' || (k === 'install' ? recOn('commission') : recOn(k)) || B.types.includes(k)).map(([k, l]) => `<button type="button" class="item tog ${B.types.includes(k) ? 'on' : ''}" data-act="bookType" data-t="${k}"><span class="box"></span><span class="t">${l}</span></button>`).join('')}
     ${B.types.includes('other') ? `<div class="card"><label class="f"><span>What is the other job?</span><input data-bk="other" value="${esc(B.other || '')}" placeholder="For example: bathroom install" autocomplete="off"></label>
       ${calJobs().length ? `<div class="seg wrap">${calJobs().map((j, i) => `<button type="button" data-act="bookOther" data-i="${i}" class="${(B.other || '') === j ? 'on' : ''}">${esc(j)}</button>`).join('')}</div>` : ''}</div>` : ''}
     <h2>When</h2>
@@ -370,7 +370,7 @@ function propContactHtml(cu, addr) {
   return `<div class="card" style="margin:8px 0 0"><div class="t">Property contact${x.n ? ': ' + esc(x.n) : ''}</div>${x.a ? `<div class="s" style="white-space:pre-wrap">${esc(x.a)}</div>` : ''}${tel ? `<a class="btn block" style="text-align:center;text-decoration:none;margin-top:8px" href="tel:${esc(tel)}">Call ${esc(x.n || x.p)}</a>` : ''}</div>`;
 }
 function bkStart() {
-  const B = ui.book, types = B.types.filter(t => t !== 'other');
+  const B = ui.book, types = [...new Set(B.types.flatMap(t => t === 'install' ? ['commission', 'cleanse'].filter(x => recOn(x)) : t === 'other' ? [] : [t]))];   // a boiler installation opens the commissioning checklist and the system cleanse record
   if (!types.length) { toast('There is no form for “Other job”'); return; }
   B.auto = false;   // the job is starting now, so it is no longer something Auto schedule should move
   if (!bkSave(true)) return;
@@ -382,6 +382,7 @@ function bkStart() {
   const bk = bookings.find(x => x.id === B.id); if (bk) { bk.customerId = cu.id; bk.status = 'done'; bk.updated = Date.now(); saveBookings(); syncAll(); }
   ui.pick = { types: Object.fromEntries(types.map(t => [t, true])), customer: cu }; ui.formFrom = { view: 'book', book: { ...B } }; ui.book = null; startJob();
   { const bk2 = bookings.find(x => x.id === B.id); if (bk2) { bk2.recIds = (jobRecs() || [ui.rec]).map(r => r.id); saveBookings(); } }   // remember which forms this appointment made
+  if (B.fromQuote) (jobRecs() || [ui.rec]).forEach(r => { r.fromQuote = B.fromQuote; if (billable([r]).length) r.noInvoice = true; persistRec(r); });   // a job booked from a quote is invoiced from the quote, so its forms do not make a second invoice
   if (a) { (jobRecs() || [ui.rec]).forEach(r => { r.jobAddress = a; persistRec(r); autoPrev(r); }); render(); }
 }
 async function calAct(a, b) {
@@ -396,7 +397,7 @@ async function calAct(a, b) {
     case 'quoBook': {
       const r = records.find(x => x.id === b.dataset.id); if (!r) return true;
       const cu = customers.find(c => c.id === r.customerId) || null, cd = r.customer || {};
-      ui.book = newBook({ customer: cu, base: { types: ['other'], other: r.general ? (r.title || 'Quoted job') : 'Boiler installation', date: localISO(), address: r.jobAddress || '', name: (cu && cu.name) || cd.name || '', phone: (cu && cu.phone) || cd.phone || '', email: (cu && cu.email) || cd.email || '', notes: 'Quote ' + (r.ref || ''), fromQuote: r.id } });
+      ui.book = newBook({ customer: cu, base: { types: r.general || !recOn('commission') ? ['other'] : ['install'], other: r.general ? (r.title || 'Quoted job') : !recOn('commission') ? 'Boiler installation' : '', date: localISO(), address: r.jobAddress || '', name: (cu && cu.name) || cd.name || '', phone: (cu && cu.phone) || cd.phone || '', email: (cu && cu.email) || cd.email || '', notes: 'Quote ' + (r.ref || ''), fromQuote: r.id } });
       ui.bookFrom = ui.view === 'invoices' ? 'quotes' : 'form'; ui.view = 'book'; render(); window.scrollTo(0, 0); return true;
     }
     case 'remBook': {
