@@ -734,6 +734,30 @@ function invBadge(r) {
   if (inv && inv.sent) return '<span class="badge invd">Invoiced</span>';
   return inv ? '<span class="badge reqinv">Invoice not sent</span>' : '<span class="badge reqinv">Requires invoice</span>';
 }
+/* finished visits that still need an invoice (no invoice made yet, or one made but not sent), from the last 90 days.
+   notReq: the visits marked "Invoice not required" instead. Jobs invoiced from their quote and visits with a form
+   still in draft are left out of both. */
+const TOINV_DAYS = 90;
+function invGaps(notReq, from) {
+  from = from || addDays(todayISO(), -TOINV_DAYS);
+  const seen = new Set(), out = [], byJob = new Map();
+  records.forEach(r => { if (r.jobId) { if (!byJob.has(r.jobId)) byJob.set(r.jobId, []); byJob.get(r.jobId).push(r); } });
+  records.forEach(r => {
+    if (r.status !== 'complete' || seen.has(r.jobId || r.id)) return;
+    const m = r.jobId ? byJob.get(r.jobId) : [r]; seen.add(r.jobId || r.id);
+    const bm = billable(m);
+    if (!bm.length || !m.every(x => x.status === 'complete') || bm.some(x => x.fromQuote) || noInv(m) !== !!notReq) return;
+    const day = bm.map(x => x.inspectionDate || '').sort().pop() || '';
+    if (!day || day < from) return;
+    const inv = notReq ? null : invForVisit(m); if (inv && (inv.sent || inv.paid)) return;
+    out.push({ id: bm[0].id, name: (bm[0].customer || {}).name || '', addr: bm[0].jobAddress || '', day, what: bm.map(x => FORM_SHORT[typeOf(x)]).join(', '), made: !!inv });
+  });
+  return out.sort((a, b) => notReq ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day));
+}
+const toInvoice = () => invGaps(false);
+const toInvRow = x => `<button type="button" class="line" data-act="openRec" data-id="${esc(x.id)}"><span class="main"><b>${esc(x.name || 'No customer')}</b><span>${esc([addrFirst(x.addr), x.what, ukDate(x.day)].filter(Boolean).join(' · '))}</span></span><span class="tag ${x.nr ? '' : 'warn'}"><i></i>${x.nr ? 'Not required' : x.made ? 'Not sent' : 'No invoice'}</span></button>`;
+/* on the Invoices page each job also gets a No invoice button (same as Invoice not required on the visit) */
+const toInvRowNo = x => `<div style="display:flex;gap:8px;align-items:stretch">${toInvRow(x).replace('class="line"', 'class="line" style="flex:1;min-width:0"')}<button type="button" class="btn" style="flex:none;min-width:84px" data-act="toInvNone" data-id="${esc(x.id)}">Not required</button></div>`;
 function trialBanner() {
   if (!CLOUD.on) return '';
   const a = CLOUD.access();
@@ -924,7 +948,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v361';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v362';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -2875,6 +2899,7 @@ function renderInvoices(v) {
   const f = ui.invFilter, list = [...invoices].sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number));
   const open = invoices.filter(i => !i.paid), late = open.filter(i => invStatus(i) === 'overdue');
   const owed = open.reduce((a, i) => a + invTotals(i).balance, 0);
+  const ti = toInvoice();
   const shown = list.filter(i => f === 'all' || (f === 'unpaid' && !i.paid) || (f === 'paid' && i.paid) || (f === 'overdue' && !i.paid && invStatus(i) === 'overdue'));
   if (f === 'overdue') shown.sort((x, y) => (x.due || '').localeCompare(y.due || ''));
   const chip = (k, l) => `<button class="chip ${f === k ? 'on' : ''}" data-act="invFilter" data-f="${k}">${l}</button>`;
@@ -2887,8 +2912,8 @@ function renderInvoices(v) {
     <button class="btn gold block" data-act="newInvBlank">+ New invoice</button>
     <div style="height:8px"></div>
     <div style="height:14px"></div>
-    <div class="chips">${chip('all', 'All')}${chip('unpaid', 'Unpaid')}${late.length ? chip('overdue', 'Overdue (' + late.length + ')') : ''}${chip('paid', 'Paid')}</div>
-    ${shown.length ? shown.map(i => `
+    <div class="chips">${chip('all', 'All')}${chip('paid', 'Paid')}${chip('unpaid', 'Unpaid')}${chip('overdue', 'Overdue' + (late.length ? ' (' + late.length + ')' : ''))}${chip('toinv', 'No invoice' + (ti.length ? ' (' + ti.length + ')' : ''))}${chip('notreq', 'Not required')}</div>
+    ${f === 'notreq' ? (() => { const nr = invGaps(true).map(x => ({ ...x, nr: 1 })); return nr.length ? `<p class="small muted" style="margin:0 0 8px">Jobs from the last ${TOINV_DAYS} days marked Invoice not required. Tap one to open it, and Add an invoice after all if you change your mind.</p>` + nr.map(toInvRow).join('') : '<div class="empty">No jobs marked not required in the last ' + TOINV_DAYS + ' days.</div>'; })() : f === 'toinv' ? (ti.length ? `<p class="small muted" style="margin:0 0 8px">Finished jobs from the last ${TOINV_DAYS} days with no invoice, or an invoice not sent yet. Tap a job to make or send its invoice. Tap Not required if you are not charging for it.</p>` + ti.map(toInvRowNo).join('') : '<div class="empty">Every finished job from the last ' + TOINV_DAYS + ' days has its invoice.</div>') : shown.length ? shown.map(i => `
       <button class="item" data-act="openInv" data-id="${i.id}">
         <div class="row sp"><span class="t">${esc(i.customer.name || 'No customer')}</span><span class="badge ${invStatus(i)}">${invStatus(i) === 'overdue' && typeof daysLate === 'function' ? daysLate(i) + (daysLate(i) === 1 ? ' day late' : ' days late') : invStatus(i)}</span></div>
         <div class="s">${esc(addrFirst(i.jobAddress || '') || 'No address')}${i.chases ? ' · chased ' + i.chases + '×' : ''}</div>
@@ -3169,7 +3194,7 @@ function initSigs() {
 
 /* ---------- events ---------- */
 /* when the subscription has ended the app is read-only: look, download and export, but no new or changed records */
-const LOCKED_WRITES = new Set(['qSentToggle', 'invDiscMode', 'invPlPick', 'impGo', 'bookSave', 'bookInvoice', 'bookStart', 'bookFromPick', 'custNoRem', 'newRec', 'pickGo', 'newCust', 'editCust', 'saveCust', 'recForCust', 'delCust', 'delRec', 'delDraft', 'addWarn', 'addOilWarn', 'rmWarn', 'newInvBlank', 'invFromVisit', 'invAddLine', 'invRmLine', 'invPaid', 'invPaidVisit', 'payAdd', 'payRm', 'invSentVisit', 'invMakePdf', 'invPrep', 'invDel', 'sameName', 'engSigTog', 'engSigUse', 'invNone', 'invNoneVisit', 'invUndoNone', 'discType', 'vatReg', 'sigClear', 'photoRm', 'legAddDef', 'legRmDef', 'legAuto', 'ageUnknown', 'mfrOther', 'tightTimer', 'calcToggle', 'calcSet', 'calcTimer', 'calcUse', 'sameAddr', 'sameBill', 'copyPrev', 'pickProp', 'pickSug', 'pickCustId', 'goIssue', 'favCust', 'rmCoLogo', 'rmLogo', 'invMethod', 'invPickCust', 'invPickProp', 'invPickSug']);
+const LOCKED_WRITES = new Set(['toInvNone', 'qSentToggle', 'invDiscMode', 'invPlPick', 'impGo', 'bookSave', 'bookInvoice', 'bookStart', 'bookFromPick', 'custNoRem', 'newRec', 'pickGo', 'newCust', 'editCust', 'saveCust', 'recForCust', 'delCust', 'delRec', 'delDraft', 'addWarn', 'addOilWarn', 'rmWarn', 'newInvBlank', 'invFromVisit', 'invAddLine', 'invRmLine', 'invPaid', 'invPaidVisit', 'payAdd', 'payRm', 'invSentVisit', 'invMakePdf', 'invPrep', 'invDel', 'sameName', 'engSigTog', 'engSigUse', 'invNone', 'invNoneVisit', 'invUndoNone', 'discType', 'vatReg', 'sigClear', 'photoRm', 'legAddDef', 'legRmDef', 'legAuto', 'ageUnknown', 'mfrOther', 'tightTimer', 'calcToggle', 'calcSet', 'calcTimer', 'calcUse', 'sameAddr', 'sameBill', 'copyPrev', 'pickProp', 'pickSug', 'pickCustId', 'goIssue', 'favCust', 'rmCoLogo', 'rmLogo', 'invMethod', 'invPickCust', 'invPickProp', 'invPickSug']);
 const lockedMsg = () => toast('Your subscription has ended. Subscribe to create or change records.');
 document.addEventListener('click', async e => {
   /* tap the logo / name at the top to go back to the home screen – a form you are part way through is kept as a draft */
@@ -3512,6 +3537,7 @@ document.addEventListener('click', async e => {
     case 'newInvBlank': { const inv = newInvoice(null); persistInv(inv); invGo(inv, 'invoices'); break; }
     case 'openInv': invGo(invoices.find(x => x.id === b.dataset.id), 'invoices'); break;
     case 'invFilter': ui.invFilter = b.dataset.f; render(); break;
+    case 'toInvNone': { const r0 = records.find(x => x.id === b.dataset.id); if (!r0) break; const m = mates(r0); setNoInvoice(m, true); syncAll(); render(); toast('Marked not required. It is under the Not required filter, and you can still add an invoice from the job.'); break; }
     case 'invTab': if (b.dataset.t === 'dash') ui.view = 'dash'; else { ui.invTab = b.dataset.t; ui.view = 'invoices'; } render(); window.scrollTo(0, 0); break;
     case 'qFilter': ui.qFilter = b.dataset.f; render(); break;
     case 'prtOpen': ui.prt = ui.prt || { preset: 'q1', from: '', to: '', basis: 'inv', status: 'all', mode: 'compact' }; prtApplyPreset(ui.prt.preset === 'custom' ? 'q1' : ui.prt.preset); ui.view = 'invPrint'; render(); break;

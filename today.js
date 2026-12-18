@@ -69,6 +69,7 @@ function todayHtml0() {
     ${soon.length ? `<div class="sechead"><h2>Due this week</h2>${remCount() > soon.length ? `<button type="button" class="btn" data-act="remOpen">See all (${remCount()})</button>` : ''}</div>
       ${soon.slice(0, 3).map(x => `<button type="button" class="line" data-act="remOpen"><span class="main"><b>${esc(x.name || 'No name')}</b><span>${esc(REM_WHAT[x.t] || '')}</span></span><span class="tag ${x.days <= 0 ? 'bad' : 'warn'}"><i></i>${x.days < 0 ? -x.days + ' days late' : x.days === 0 ? 'Today' : x.days + (x.days === 1 ? ' day' : ' days')}</span></button>`).join('')}` : ''}
     ${typeof afterTodayHtml === 'function' ? afterTodayHtml() : ''}
+    ${(() => { const ti = typeof toInvoice === 'function' ? toInvoice() : []; return ti.length ? `<div class="sechead"><h2>Needs an invoice</h2>${ti.length > 3 ? `<button type="button" class="btn" data-act="toInvView">See all (${ti.length})</button>` : ''}</div>${ti.slice(0, 3).map(toInvRow).join('')}` : ''; })()}
     ${!soon.length && remCount() ? `<button type="button" class="btn block" data-act="remOpen" style="margin-top:12px">Annual checks due (${remCount()})</button>` : ''}
     ${late.length ? `<div class="sechead"><h2>Overdue invoices</h2><button type="button" class="btn" data-act="invOverdueView">${money(owedLate())}</button></div>
       ${late.slice(0, 3).map(i => `<div class="line"><span class="main" role="button" tabindex="0" style="cursor:pointer" data-act="openInv" data-id="${i.id}"><b>${esc(i.customer.name || 'No customer')} · ${money(invTotals(i).balance)}</b><span>${esc(i.number)} · ${daysLate(i)} day${daysLate(i) === 1 ? '' : 's'} late${i.chases ? ' · chased ' + i.chases + '×' : ''}</span></span><button type="button" class="btn" data-act="chaseOpen" data-id="${i.id}">Chase</button></div>`).join('')}
@@ -81,6 +82,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'newSheet') { if (CLOUD.locked()) { lockedMsg(); return; } showNewSheet(); }
   else if (a === 'newOther') { if (CLOUD.locked()) { lockedMsg(); return; } startOtherJob(); }
+  else if (a === 'toInvView') { ui.invFilter = 'toinv'; ui.invTab = 'inv'; ui.view = 'invoices'; render(); window.scrollTo(0, 0); }
   else if (a === 'sheetClose') { const s = document.getElementById('newSheet'); if (s) s.remove(); }
   else if (a === 'pickAll2') { ui.formFrom = null; ui.pick = { types: {}, customer: null }; ui.view = 'pick'; render(); window.scrollTo(0, 0); }
   else if (a === 'todayStart') {

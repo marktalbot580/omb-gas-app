@@ -137,6 +137,17 @@
       <details class="fgtable"><summary>Show as a table</summary><table><tr><th>Month</th><th>${F.y}</th><th>${F.prev}</th></tr>${MON.map((m, n) => `<tr><td>${m}</td><td>${money(F.now[n])}</td><td>${money(F.was[n])}</td></tr>`).join('')}</table></details>`;
   }
 
+  /* finished jobs with no invoice yet (last 90 days, as on the Invoices tab) and jobs marked Invoice not required in the chosen period */
+  function invGapsHtml(words) {
+    if (typeof invGaps !== 'function') return '';
+    const [n, unit] = SPANS[span], none = invGaps(false), nr = invGaps(true, back(todayISO(), n, unit)), max = Math.max(none.length, nr.length, 1);
+    const jobs = k => k + (k === 1 ? ' job' : ' jobs');
+    const its = l => l.map(x => item('rec', x.id, x.name, [x.what, ukDate(x.day)].filter(Boolean).join(' · '), x.made ? 'Not sent' : ''));
+    return `<h2>Jobs with no invoice</h2><div class="card">
+      ${line('gap-none', 'fgmoney', `<span>No invoice yet <small class="muted">(last ${TOINV_DAYS} days)</small></span><b>${jobs(none.length)}</b>`, none.length / max * 100, its(none))}
+      ${line('gap-nr', 'fgmoney', `<span>Invoice not required <small class="muted">(last ${esc(words)})</small></span><b>${jobs(nr.length)}</b>`, nr.length / max * 100, its(nr))}
+      ${none.length ? `<button type="button" class="btn block" style="margin-top:8px" data-act="toInvView">Invoice these jobs</button>` : ''}</div>`;
+  }
   function renderDash(v) {
     const thisY = todayISO().slice(0, 4);
     const years = [...new Set([thisY, ...invoices.map(i => (i.date || '').slice(0, 4)).filter(Boolean)])].sort().reverse();
@@ -157,6 +168,7 @@
         ${tile('Days to get paid', or(N.daysToPay, String), change(N.daysToPay, W.daysToPay, days, true))}
         ${tile('Waiting to be paid now', whole(F.owed), `<span class="small ${F.overdue ? '' : 'muted'}" ${F.overdue ? 'style="color:var(--bad);font-weight:700"' : ''}>${F.overdue ? whole(F.overdue) + ' overdue' : 'Nothing overdue'}</span>`)}
       </div>
+      ${invGapsHtml(words)}
       <h2>Work done, last ${words}</h2><div class="card">${workDone(F) || `<p class="small muted" style="margin:0">No finished forms in the last ${words}.</p>`}</div>
       ${settings.timeTrack === 'off' ? '' : `<h2>Time on site, last ${words}</h2>${timeOnSite(F, words)}`}
       <h2>Invoiced each month</h2>

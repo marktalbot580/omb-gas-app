@@ -1015,6 +1015,19 @@ def run():
             gen: w({make:'Ideal',model:'Logic',maxCo:'260',maxCo2:'9.9'}).length, wor: w({make:'Worcester Bosch',model:'Greenstar 8000 Life 30kW',maxCo:'50',maxCo2:'9.5',minCo:'80',minCo2:'8.6'}).length,
             hint: !!COM.limitsText({make:'Vaillant',model:'ecoFIT sustain 30kW'}), none: COM.limitsText({make:'Ideal',model:'Logic'}) }; })()""")
         check('commissioning: combustion limits come from the Boiler information card', v360L.get('vai') == 1 and v360L.get('vaiCo') == 1 and v360L.get('gen') == 0 and v360L.get('wor') == 1 and v360L.get('hint') and v360L.get('none') == '', v360L)
+        v362 = ev(pg, """(()=>{ const keepR=records.slice(), keepI=invoices.slice(); records.length=0; invoices.length=0;
+          const cu={id:'ti1',name:'T Inv',properties:['1 A St']}, t=todayISO();
+          const mk=(n,ty,d,o)=>{ const r=newRecord({...cu,name:n},ty); r.status='complete'; r.inspectionDate=d; Object.assign(r,o||{}); records.push(r); return r; };
+          mk('A','gas',t); mk('B','service',addDays(t,-120)); mk('C','service',t,{noInvoice:true}); mk('D','commission',t,{fromQuote:'q',noInvoice:true}); const e=mk('E','service',t); invoices.push(Object.assign(newInvoice([e]),{sent:Date.now()}));
+          const f=mk('F','service',t); invoices.push(newInvoice([f]));
+          const got=toInvoice().map(x=>x.name+(x.made?'*':'')).sort().join(','), nr=invGaps(true).map(x=>x.name).join(',');
+          ui.view='dash'; render(); const dash=[...document.querySelectorAll('#view .fghead')].map(b=>b.textContent).filter(t=>/No invoice yet|not required/.test(t)).join('|');
+          ui.view='invoices'; ui.invTab='inv'; ui.invFilter='toinv'; render();
+          const chips=[...document.querySelectorAll('[data-act=invFilter]')].map(b=>b.textContent).join('|'), btns=document.querySelectorAll('#view [data-act=toInvNone]').length;
+          ui.view='home'; render(); const today=!!document.querySelector('#view [data-act=openRec].line');
+          records.length=0; keepR.forEach(r=>records.push(r)); invoices.length=0; keepI.forEach(i=>invoices.push(i)); ui.invFilter='all';
+          return {got, nr, dash, chips, btns, today}; })()""")
+        check('jobs that need an invoice are listed (Today, Invoices No invoice / Not required, Dashboard)', v362.get('got') == 'A,F*' and v362.get('nr') == 'C' and '2 jobs' in v362.get('dash', '') and '1 job' in v362.get('dash', '') and v362.get('chips', '').startswith('All|Paid|Unpaid|Overdue|No invoice (2)') and v362.get('btns') == 2 and v362.get('today'), v362)
         # settings page shows the work type and OFTEC number
         ev(pg, "ui.view='settings'; ui.sTab='services'; render()")
         check('settings has the work type choice', ev(pg, "document.querySelectorAll('[data-wt]').length===3"))
