@@ -2456,7 +2456,7 @@ function ofField(fd) {
   if (fd.t === 'yn') return choice(p, fd.l, OFORM.YN, { ...req, yn: 1 });
   if (fd.t === 'ynna') return choice(p, fd.l, OFORM.YNNA, req);
   if (fd.t === 'pfn') return choice(p, fd.l, OFORM.PFN, req) + (r.f[fd.k] === 'FAIL' ? txt('f.' + fd.k + '_d', 'Details of the fault', { req: 1, area: 1, rows: 2 }) + PH.field(r, 'fotos.' + fd.k) : '');
-  if (fd.t === 'area') return txt(p, fd.l, { ...req, area: 1, rows: 4 });
+  if (fd.t === 'area') return txt(p, fd.l, { ...req, area: 1, rows: 4 }) + (fd.photo ? PH.field(r, 'fotos.' + fd.k, fd.photo) : '');
   if (fd.t === 'date') return txt(p, fd.l, { ...req, type: 'date' });
   if (fd.t === 'num') return txt(p, fd.l, { ...req, mode: 'decimal', ph: fd.ph });
   return txt(p, fd.l, { ...req, cap: fd.caps ? 'characters' : undefined, ph: fd.ph });

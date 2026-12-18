@@ -968,6 +968,7 @@ def run():
             check(f'new form {t}: PDF builds', o.get('pdf', 0) > 3000, res.get(t + '_pdf'))
         check('new forms: shown for gas and for oil, with the commissioning checklist for gas', ev(pg, "['jobsheet','unvented','cleanse','commission'].every(recOn) && REC_HOME.some(x=>x[0]==='commission')"))
         check('new forms: Gas Safe number on the PDF for a gas engineer', ev(pg, "(()=>{ const r=newRecord({id:'c9',name:'A'}, 'jobsheet'); const g=ofRegs(r,settings); return g.length>=1 && /Gas Safe/.test(g[0].biz) && OFORM.trade('jobsheet')==='any' && /OFTEC/.test(ofRegs(newRecord({id:'c9',name:'A'}, 'oillord'),settings)[0].biz); })()"))
+        check('job sheet: photo buttons for what you found and the work done, on the PDF photo page', ev(pg, "(()=>{ const r=newRecord({id:'c9',name:'A'}, 'jobsheet'); r.fotos={found:['p1'],work:['p2']}; r.f.found='Worn'; const it=PH.items(r); return it.length===2 && it[0].title==='WHAT YOU FOUND' && OFORM.fieldsOf(r).filter(fd=>fd.photo).length===2; })()"))
         check('new forms: job sheet not safe stamps the PDF', ev(pg, "(()=>{ const r=newRecord({id:'c9',name:'A'}, 'jobsheet'); r.f.safe='NO'; return OFORM.stamp(r) && validate(r).some(x=>x.path==='f.warnIssued'); })()"))
         g = ev(pg, """(()=>{ const r=newRecord({id:'c10',name:'Mrs Gas'}, 'commission'); r.jobAddress='2 Flue St, Lincoln'; r.status='complete'; r.inspectionDate=todayISO(); r.make='Vaillant'; r.model='ecoTEC plus 832'; persistRec(r);
           const out={ before: afterTodo().length };

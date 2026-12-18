@@ -151,6 +151,7 @@ const PH = (() => {
       });
     } else if (OFORM.of(rec)) {
       OFORM.fieldsOf(rec).forEach(fd => {
+        if (fd.t === 'area' && fd.photo) add(fd.l.toUpperCase(), (rec.fotos || {})[fd.k], [row(fd.l, rec.f[fd.k])]);
         if (fd.t === 'pfn' && rec.f[fd.k] === 'FAIL') add('FAILED CHECK – ' + fd.l.toUpperCase(), (rec.fotos || {})[fd.k], [row('Check', fd.l), row('Result', 'FAIL'), row('Failure details', rec.f[fd.k + '_d'])]);
       });
     } else if (t === 'oiltank') {
@@ -186,7 +187,7 @@ const PH = (() => {
       doc.addPage('a4', land ? 'landscape' : 'portrait'); pages++;
       doc.setFillColor(12, 12, 12); doc.rect(0, 0, W, 12, 'F'); doc.setFillColor(...GOLD); doc.rect(0, 12, W, 0.8, 'F');
       doc.setTextColor(...GOLD); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-      doc.text('FAULT PHOTOS', M, 8); doc.setTextColor(255, 255, 255); doc.text(rec.ref || '', W - M, 8, { align: 'right' });
+      doc.text(OFORM.of(rec) && OFORM.fieldsOf(rec).some(fd => fd.photo) ? 'PHOTOS' : 'FAULT PHOTOS', M, 8); doc.setTextColor(255, 255, 255); doc.text(rec.ref || '', W - M, 8, { align: 'right' });
       y = 12.8 + 4;
     }
     const wrapT = (t, w, b) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(FS); return String(t).split('\n').flatMap(l => doc.splitTextToSize(l || ' ', w)); };

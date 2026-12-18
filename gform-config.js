@@ -30,10 +30,10 @@
       { h: 'Fault', fields: [
         f('reported', 'Fault reported by the customer', 'area'),
         f('faultCode', 'Fault code shown', 'txt', { opt: 1, caps: 1 }),
-        f('found', 'What you found', 'area')
+        f('found', 'What you found', 'area', { photo: 'Photo of what you found' })
       ] },
       { h: 'Work done', fields: [
-        f('work', 'Work carried out', 'area'),
+        f('work', 'Work carried out', 'area', { photo: 'Photo of the work done' }),
         f('parts', 'Parts fitted', 'area', { opt: 1 }),
         f('hours', 'Time on site (hours)', 'num', { opt: 1, u: 'hours' }),
         pick('outcome', 'Result', ['Fixed', 'Made safe, return visit needed', 'Parts ordered, return visit needed', 'Not fixed, see notes']),
