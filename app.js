@@ -924,7 +924,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v360';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v361';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -3267,7 +3267,7 @@ document.addEventListener('click', async e => {
   if (a === 'helpBack') { ui.view = ui.helpFrom && ui.helpFrom !== 'help' && (ui.helpFrom !== 'form' || ui.rec) ? ui.helpFrom : 'home'; render(); return; }
   if (await calAct(a, b) || await dataAct(a, b)) return;
   switch (a) {
-    case 'newRec': ui.pick = { types: { [b.dataset.type]: true }, customer: null }; if (b.dataset.type === 'quote' || b.dataset.type === 'gquote') { startJob(); break; } ui.view = 'pick'; render(); break;
+    case 'newRec': ui.pick = { types: { [b.dataset.type]: true }, customer: null }; startJob(); break;   /* one form chosen: open it straight away (Several forms at one visit is its own button) */
     case 'pickToggle': ui.pick.types[b.dataset.t] = !ui.pick.types[b.dataset.t]; render(); break;
     case 'pickAll': ui.pick.types = { gas: true, service: true, legionella: true }; render(); break;
     case 'pickInstall': ui.pick.types = { commission: true, cleanse: true }; render(); break;

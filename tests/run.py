@@ -41,6 +41,12 @@ def new_rec(pg, t):
     pg.click(f'#newSheet [data-act=newRec][data-type={t}]')
 
 
+def new_pick(pg, t):
+    pg.click('[data-act=newSheet]')
+    pg.click('#newSheet [data-act=pickAll2]')
+    pg.click(f'#view [data-act=pickToggle][data-t={t}]')
+
+
 def ev(pg, js):
     return pg.evaluate(js)
 
@@ -92,8 +98,11 @@ def run():
         # ---------- 3. records: create from the UI, validation, drafts ----------
         ctx, pg, errs = fresh(b)
         new_rec(pg, 'gas')
-        check('new record opens the forms picker', ev(pg, "ui.view==='pick'"))
-        pg.click('[data-act=pickGo]')
+        check('choosing one form opens it straight away, without the forms picker', ev(pg, "ui.view==='form' && !document.getElementById('newSheet')"))
+        ev(pg, "records.length=0;saveRecords();ui.view='home';render()")
+        pg.click('[data-act=newSheet]'); pg.click('#newSheet [data-act=pickAll2]')
+        check('Several forms at one visit opens the forms picker', ev(pg, "ui.view==='pick'"))
+        pg.click('#view [data-act=pickToggle][data-t=gas]'); pg.click('[data-act=pickGo]')
         check('Start opens the form', ev(pg, "ui.view==='form'"))
         check('a draft record is stored', ev(pg, "records.length===1 && records[0].status==='draft'"))
         ev(pg, "ui.view='home';render()")
@@ -169,7 +178,7 @@ def run():
         ctx, pg, errs = fresh(b, mobile=True)
         ev(pg, "customers.push({id:'c1',name:'Jane Smith',phone:'07700 900123',email:'',billing:'',properties:['1 High St\\nLincoln\\nLN1 1AA','2 Low Rd\\nGrantham\\nNG31 1AA']},{id:'c2',name:'Janet Brown',phone:'01522 123456',email:'',billing:'',properties:[]});render()")
         check('home shows today\'s appointments but no month grid', ev(pg, "!document.querySelector('.calg') && /today/i.test(document.querySelector('#view').innerText)"))
-        new_rec(pg, 'gas'); pg.click('[data-act=bookFromPick]')
+        new_pick(pg, 'gas'); pg.click('[data-act=bookFromPick]')
         check('Schedule in opens the booking form with the job ticked', ev(pg, "ui.view==='book' && ui.book.types.join()==='gas'"))
         pg.click('[data-bk=name]'); pg.keyboard.type('jan', delay=20)
         check('customer search suggests matches', ev(pg, "document.querySelectorAll('#bkNameSug .cpick').length===2"))
@@ -208,7 +217,7 @@ def run():
         check('Start the forms creates a record with the address', ev(pg, "ui.view==='form' && (ui.rec.jobAddress||'').length>3 && bookings.some(b=>b.status==='done')"))
         ev(pg, "settings.calOn='off';ui.view='home';render()")
         check('calendar off hides it from the home screen', ev(pg, "!document.querySelector('.calg') && !document.querySelector('[data-act=bookNew]')"))
-        new_rec(pg, 'gas')
+        new_pick(pg, 'gas')
         check('calendar off hides Schedule in', ev(pg, "!document.querySelector('[data-act=bookFromPick]')"))
         ev(pg, "settings.calOn='on';settings.calHome='off';ui.view='home';render()")
         check('home screen option hides just the home calendar', ev(pg, "!document.querySelector('.calg')"))
