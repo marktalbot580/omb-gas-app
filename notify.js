@@ -8,7 +8,7 @@ const GS_TYPES = ['commission', 'jobsheet', 'unvented', 'cleanse'];   // forms t
 const GS_URL = 'https://www.gassaferegister.co.uk/';
 const GS_DAYS = 30;
 const gsAsk = r => !!r && doesGas() && GS_TYPES.includes(typeOf(r));
-const wtyAsk = r => !!r && typeOf(r) === 'commission';
+const wtyAsk = r => !!r && (typeOf(r) === 'commission' || (typeOf(r) === 'cleanse' && !!r.comElsewhere));   // the warranty question moves to the cleanse record when the commissioning is done elsewhere
 const gsDue = r => addDays(r.inspectionDate || todayISO(), GS_DAYS);
 const gsLeft = r => Math.round((Date.parse(gsDue(r)) - Date.parse(todayISO())) / 864e5);
 /* finished forms still waiting for the Gas Safe notification or the warranty registration */

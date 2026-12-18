@@ -2234,7 +2234,7 @@ function quoExtras() {
 }
 function comBoiler() {
   const r = ui.rec;
-  return `<div class="card">
+  return `${r.status === 'draft' ? `<div class="card"><p class="small" style="margin-top:0"><b>Filling in the commissioning checklist somewhere else?</b> For example on the boiler maker’s website or another app.</p><button type="button" class="btn block" data-act="comSkip">Skip this form${(jobRecs() || []).length > 1 ? ' and carry on with the rest' : ''}</button></div>` : ''}<div class="card">
     ${choice('make', 'Boiler make', SVC.MAKE, { req: 1, wrap: 1 })}
     ${r.make === 'Other' ? txt('makeOther', 'Make', { req: 1 }) : ''}
     ${txt('model', 'Boiler model', { req: 1 })}
@@ -2436,7 +2436,13 @@ function ofPrefill(r) {
   }
   if (t === 'cleanse') {
     const com = mates(r).find(x => x.id !== r.id && typeOf(x) === 'commission') || records.filter(x => x.id !== r.id && typeOf(x) === 'commission' && x.inspectionDate === r.inspectionDate && sameAddrCust(r, x))[0];
-    if (!com || f.cleanerBrand || f.inhibBrand || f.boiler) return false;
+    if (!com) {   // no commissioning checklist on this visit (done elsewhere): take the boiler from the quote the job was booked from
+      const q = r.fromQuote && records.find(x => x.id === r.fromQuote);
+      if (!q || f.boiler || !(q.make || q.model)) return false;
+      f.boiler = [QUO.makeText(q), q.model].filter(Boolean).join(' '); if (!f.why) f.why = 'New boiler on an existing system';
+      r.ofFilled = true; persistRec(r); toast('Boiler filled in from the quote – check it'); return true;
+    }
+    if (f.cleanerBrand || f.inhibBrand || f.boiler) return false;
     f.boiler = [COM.makeText(com), com.model].filter(Boolean).join(' ');
     if (!f.why) f.why = 'New boiler on an existing system';
     ofPick(f, 'cleanerBrand', com.cleanerBrand, ['Fernox', 'Sentinel', 'Adey', 'Other']); f.cleanerProduct = com.cleanerProduct || '';
@@ -3425,6 +3431,17 @@ document.addEventListener('click', async e => {
         PH.dropAll(PH.recIds(x)); records = records.filter(q => q.id !== x.id); delete ui.pdfs[x.id]; saveRecords(); deleteRemote('record', x.id); render();
       }
       break;
+    }
+    case 'comSkip': {   // the commissioning checklist is being done elsewhere: drop this draft, keep the rest of the visit
+      if (!isCom(r) || r.status !== 'draft') break;
+      const m = jobRecs() || [r], rest = m.filter(x => x.id !== r.id);
+      if (!confirm('Skip the commissioning checklist for this job? It is removed from this visit.')) break;
+      PH.dropAll(PH.recIds(r)); records = records.filter(x => x.id !== r.id); saveRecords(); deleteRemote('record', r.id);
+      bookings.forEach(bk => { if ((bk.recIds || []).includes(r.id)) { bk.recIds = bk.recIds.filter(id => id !== r.id); bk.updated = Date.now(); } }); saveBookings();
+      rest.forEach(x => { x.comElsewhere = true; persistRec(x); });
+      if (rest.length) { ui.job = rest.length > 1 ? rest.map(x => x.id) : null; ui.rec = rest[0]; ui.step = 1; ui.appTab = 0; ui.showErr = false; toast('Commissioning checklist skipped'); render(); window.scrollTo(0, 0); break; }
+      if (formBackOk()) { formBackGo(); break; }
+      ui.job = null; ui.view = 'home'; toast('Commissioning checklist skipped'); render(); break;
     }
     case 'delRec': {
       const m = jobRecs() || [r];

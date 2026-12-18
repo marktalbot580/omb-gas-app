@@ -243,7 +243,7 @@ function renderBook(v) {
   v.innerHTML = `<h1>${isNew ? 'Schedule in' : B.quick ? 'Other job' : 'Appointment'}</h1>
     ${top}
     <h2 style="margin-top:${top ? '14px' : '0'}">What is the job?</h2>
-    ${(B.quick ? [] : BK_TYPES).filter(([k]) => k === 'other' || (k === 'install' ? recOn('commission') : recOn(k)) || B.types.includes(k)).map(([k, l]) => `<button type="button" class="item tog ${B.types.includes(k) ? 'on' : ''}" data-act="bookType" data-t="${k}"><span class="box"></span><span class="t">${l}</span></button>`).join('')}
+    ${(B.quick ? [] : BK_TYPES).filter(([k]) => k === 'other' || (k === 'install' ? recOn('commission') || recOn('cleanse') : recOn(k)) || B.types.includes(k)).map(([k, l]) => `<button type="button" class="item tog ${B.types.includes(k) ? 'on' : ''}" data-act="bookType" data-t="${k}"><span class="box"></span><span class="t">${l}</span></button>`).join('')}
     ${B.types.includes('other') ? `<div class="card"><label class="f"><span>What is the other job?</span><input data-bk="other" value="${esc(B.other || '')}" placeholder="For example: bathroom install" autocomplete="off"></label>
       ${calJobs().length ? `<div class="seg wrap">${calJobs().map((j, i) => `<button type="button" data-act="bookOther" data-i="${i}" class="${(B.other || '') === j ? 'on' : ''}">${esc(j)}</button>`).join('')}</div>` : ''}</div>` : ''}
     <h2>When</h2>
@@ -397,7 +397,7 @@ async function calAct(a, b) {
     case 'quoBook': {
       const r = records.find(x => x.id === b.dataset.id); if (!r) return true;
       const cu = customers.find(c => c.id === r.customerId) || null, cd = r.customer || {};
-      ui.book = newBook({ customer: cu, base: { types: r.general || !recOn('commission') ? ['other'] : ['install'], other: r.general ? (r.title || 'Quoted job') : !recOn('commission') ? 'Boiler installation' : '', date: localISO(), address: r.jobAddress || '', name: (cu && cu.name) || cd.name || '', phone: (cu && cu.phone) || cd.phone || '', email: (cu && cu.email) || cd.email || '', notes: 'Quote ' + (r.ref || ''), fromQuote: r.id } });
+      ui.book = newBook({ customer: cu, base: { types: r.general || !(recOn('commission') || recOn('cleanse')) ? ['other'] : ['install'], other: r.general ? (r.title || 'Quoted job') : !(recOn('commission') || recOn('cleanse')) ? 'Boiler installation' : '', date: localISO(), address: r.jobAddress || '', name: (cu && cu.name) || cd.name || '', phone: (cu && cu.phone) || cd.phone || '', email: (cu && cu.email) || cd.email || '', notes: 'Quote ' + (r.ref || ''), fromQuote: r.id } });
       ui.bookFrom = ui.view === 'invoices' ? 'quotes' : 'form'; ui.view = 'book'; render(); window.scrollTo(0, 0); return true;
     }
     case 'remBook': {
