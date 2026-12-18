@@ -474,7 +474,9 @@ html[data-theme=light]{--fg-now:#a8750a;--fg-was:#3b6fb6}
 @media (min-width:760px){.fgtiles{grid-template-columns:repeat(4,1fr)}.fgmonth em{display:inline}.fgcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}
 .seg.fgspan button{min-width:0;padding-left:0;padding-right:0}
 #nav.tabs button{min-width:0}
-@media (max-width:420px){#nav.tabs button{padding-left:0;padding-right:0;font-size:11px}}
+@media (max-width:420px){#nav.tabs button{padding-left:0;padding-right:0;font-size:12.5px}}
+/* v358: five buttons on the phone bar (Dashboard is inside Money), so bigger icons and words */
+@media (max-width:999px){.tabs:not(.wiz) button{font-size:13px;gap:4px;padding:10px 2px 9px}.tabs:not(.wiz) svg{width:28px;height:28px;stroke-width:1.9}}
 html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 
 /* v332: time on site (timing.js) */
@@ -515,8 +517,8 @@ html[data-theme=light] .chip.on[data-fg]{color:var(--txt);font-weight:700}
 }
 
 /* Money tab */
-.seg.mtabs{display:flex;flex-wrap:nowrap;gap:4px;margin-bottom:12px}
-.seg.mtabs button{flex:1 1 auto;min-width:0;padding:10px 2px;font-size:12.5px;white-space:nowrap}
+.seg.mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.seg.mtabs button{min-width:0;padding:10px 2px;font-size:14px;white-space:nowrap}
 .seg.mcats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .mnbig{min-height:58px}
 .btn.block.mnbig{margin-bottom:12px}
@@ -577,3 +579,9 @@ h2 .daynote{margin:2px 0 0;font-family:inherit}
 .setupline{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:10px 14px;background:var(--card);border:1px solid var(--warn);border-radius:14px;color:var(--txt);font:inherit;text-align:left}
 .setupline>span{flex:1;min-width:0}.setupline b{display:block}.setupline span span{display:block;font-size:13px;color:var(--mut)}
 .setupline i{font-style:normal;font-weight:700;color:var(--gold2)}
+
+/* search boxes: the same gold clear cross in every one (the phone's own blue one is hidden) */
+input[type=search]{-webkit-appearance:none;appearance:none}
+input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-left:8px;cursor:pointer;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23c9a24b'/%3E%3Cpath d='M8 8l8 8M16 8l-8 8' stroke='%2317130a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/22px no-repeat}

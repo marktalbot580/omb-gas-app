@@ -144,7 +144,7 @@
     const F = figures(span), N = F.now, W = F.was, q = N.quotes, decided = q.yes.n + q.no.n;
     const words = { '7D': '7 days', '30D': '30 days', '3M': '3 months', '6M': '6 months', '12M': '12 months' }[span];
     const pct = x => x + '%', days = x => x + (x === 1 ? ' day' : ' days');
-    v.innerHTML = `<h1>Business dashboard</h1>
+    v.innerHTML = `<h1>Money</h1>${invTabs()}
       <div class="seg fgspan">${Object.keys(SPANS).map(k => `<button type="button" class="${k === span ? 'on' : ''}" data-fg="span" data-s="${k}">${k}</button>`).join('')}</div>
       <p class="small muted" style="margin:0 0 8px">Last ${words} compared with the ${words} before. Amounts include VAT. Tap a line in a report to see who is in it.</p>
       <div class="fgtiles">

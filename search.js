@@ -25,7 +25,7 @@
     const old = document.getElementById('searchSheet'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'searchSheet'; d.className = 'sheetbg';
     d.innerHTML = `<div class="sheet" role="dialog" aria-label="Search" style="min-height:60vh"><div class="grab"></div><h2>Search</h2>
-      <input class="search" id="srchIn" placeholder="Name, phone, address, certificate or invoice number" autocomplete="off" autocapitalize="none" enterkeyhint="search">
+      <input class="search" type="search" id="srchIn" placeholder="Name, phone, address, certificate or invoice number" autocomplete="off" autocapitalize="none" enterkeyhint="search">
       <div id="srchOut"><p class="small muted">Start typing. This searches your customers, their addresses, every certificate and quote, and your invoices.</p></div>
       <button type="button" class="btn block" id="srchX" style="margin-top:10px">Close</button></div>`;
     document.body.appendChild(d);

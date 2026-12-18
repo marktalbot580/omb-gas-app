@@ -692,7 +692,7 @@ const ICON = {
 function renderTabs(nav) {
   nav.className = 'tabs';
   const t = (id, label, ic, on) => `<button data-nav="${id}" class="${on ? 'on' : ''}">${ic}${label}</button>`;
-  nav.innerHTML = t('home', 'Today', ICON.rec, ui.view === 'home' || ui.view === 'pick' || (!calOn() && ui.view === 'due')) + (calOn() ? `<button data-act="calOpen" class="${ui.view === 'cal' || ui.view === 'book' || ui.view === 'due' ? 'on' : ''}">${ICON.cal}Calendar</button>` : '') + t('customers', 'Customers', ICON.cust, ui.view === 'customers' || ui.view === 'custEdit' || ui.view === 'import') + t('invoices', 'Money', ICON.inv, ui.view === 'expEdit' || ui.view === 'invoices' || ui.view === 'invEdit' || ui.view === 'invPrint' || ui.view === 'summary') + (['gas', 'pipe', 'iv', 'heat', ...(typeof OT_IDS !== 'undefined' ? OT_IDS : [])].some(toolOn) ? `<button data-act="toolsOpen" class="${ui.view === 'tools' ? 'on' : ''}">${ICON.tools}Tools</button>` : '') + t('dash', 'Dashboard', ICON.dash, ui.view === 'dash');
+  nav.innerHTML = t('home', 'Today', ICON.rec, ui.view === 'home' || ui.view === 'pick' || (!calOn() && ui.view === 'due')) + (calOn() ? `<button data-act="calOpen" class="${ui.view === 'cal' || ui.view === 'book' || ui.view === 'due' ? 'on' : ''}">${ICON.cal}Calendar</button>` : '') + t('customers', 'Customers', ICON.cust, ui.view === 'customers' || ui.view === 'custEdit' || ui.view === 'import') + t('invoices', 'Money', ICON.inv, ui.view === 'expEdit' || ui.view === 'invoices' || ui.view === 'invEdit' || ui.view === 'invPrint' || ui.view === 'summary' || ui.view === 'dash') + (['gas', 'pipe', 'iv', 'heat', ...(typeof OT_IDS !== 'undefined' ? OT_IDS : [])].some(toolOn) ? `<button data-act="toolsOpen" class="${ui.view === 'tools' ? 'on' : ''}">${ICON.tools}Tools</button>` : '');
   { const sb = $('#setBtn'); if (sb) sb.classList.toggle('on', ['settings', 'prices', 'admin', 'help', 'news', 'feedback'].includes(ui.view)); }
   { const v = ui.view, in_ = a => a.includes(v);
     $('#barSub').textContent = v === 'expEdit' ? (ui.exp && ui.exp.inc ? 'Income' : 'Receipt') : v === 'invoices' && ui.invTab === 'exp' ? 'Expenses' : v === 'invoices' && ui.invTab === 'led' ? 'Ledger' : v === 'invoices' && ui.invTab === 'acc' ? 'Accountant' : in_(['invoices', 'invEdit', 'invPrint', 'summary']) ? (v === 'invoices' && ui.invTab === 'quotes' ? 'Quotes' : 'Invoices') : in_(['customers', 'custEdit', 'import']) ? 'Customers' : in_(['cal', 'book', 'due']) ? 'Calendar' : v === 'tools' ? 'Tools' : v === 'dash' ? 'Dashboard'
@@ -812,7 +812,7 @@ function renderPick(v) {
 function renderCustomers(v) {
   v.innerHTML = `
     <h1>Customers</h1>
-    <input class="search" id="custSearch" placeholder="Search name, phone, address, invoice or cert no." value="${esc(ui.search)}">
+    <input class="search" type="search" id="custSearch" placeholder="Search name, phone, address, invoice or cert no." value="${esc(ui.search)}">
     <div class="seg custsort" style="margin-bottom:12px">${[['az', 'A–Z'], ['used', 'Most used'], ['fav', '♥ Favourites']].map(([k, l]) => `<button type="button" data-act="custSort" data-s="${k}" class="${custSort() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="custList"></div>
     <button class="btn gold fab" data-act="newCust">+ Customer</button>`;
@@ -922,7 +922,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v357';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v358';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1042,7 +1042,7 @@ function renderFeedback(v) {
 function renderHelp(v) {
   v.innerHTML = `
     <h1>Help guide</h1>
-    <input class="search" id="helpSearch" placeholder="Search help, e.g. invoice, backup, timer" value="${esc(ui.helpQ || '')}" autocomplete="off">
+    <input class="search" type="search" id="helpSearch" placeholder="Search help, e.g. invoice, backup, timer" value="${esc(ui.helpQ || '')}" autocomplete="off">
     <div id="helpList">${helpListHtml(ui.helpQ)}</div>
     <button class="btn block" data-act="feedback" style="margin-bottom:10px">Report a fault or send a suggestion</button>
     <button class="btn block ghost" data-act="helpBack">Back</button>`;
@@ -1653,7 +1653,7 @@ function stepCustomer() {
       <button class="btn block" data-act="sameBill">Same as job address</button>
     </div>
     <h2>${isQuo(r) ? 'Work address' : 'Property inspected'}</h2>
-    ${cu && (cu.properties || []).length > 5 ? `<input class="search" id="propSearch" placeholder="Search this customer’s ${cu.properties.length} properties – street, town or postcode" autocomplete="off"><div id="propList"></div>`
+    ${cu && (cu.properties || []).length > 5 ? `<input class="search" type="search" id="propSearch" placeholder="Search this customer’s ${cu.properties.length} properties – street, town or postcode" autocomplete="off"><div id="propList"></div>`
       : cu && (cu.properties || []).length ? `<div class="chips">${cu.properties.map((p, i) => `<button class="chip" data-act="pickProp" data-i="${i}">${esc(addrFirst(p))}</button>`).join('')}</div>` : ''}
     <div class="card">
       ${addrBox('rec', 'jobAddress', 'Job address', { req: 1 })}
@@ -2106,7 +2106,7 @@ function renderPrices(v) {
         <button type="button" class="btn block" data-act="pAdd" style="margin-bottom:12px">+ Add ${isB ? (pm && pm !== '__none' ? 'a new ' + esc(pm) + ' model' : 'a boiler') : 'to ' + esc(c)}</button>
         ${isB ? `<div class="chips" style="margin:0 0 12px">${makes.map(m => { const k = m || '__none'; return `<button type="button" class="chip ${pm === k ? 'on' : ''}" data-act="pMake" data-m="${esc(k)}">${esc(m || 'Other')} (${allB.filter(x => (x.make || '') === m).length})</button>`; }).join('')}<button type="button" class="chip" data-act="pNewMake">+ Add a make</button></div>
         ${ui.pNewMake ? `<div class="row" style="margin:0 0 12px;gap:8px"><input class="grow" id="pMakeIn" placeholder="Make, e.g. Vokera" autocomplete="off" autocapitalize="words" style="min-width:0"><button type="button" class="btn gold" data-act="pMakeAdd" style="flex:none">Add</button></div>` : ''}` : ''}
-        ${isB && pm && items.length > 4 ? `<input class="search" id="pModelSearch" placeholder="Search ${pm === '__none' ? 'these' : esc(pm)} models – name, size or GC number" value="${esc(ui.pQ || '')}" autocomplete="off" style="margin:0 0 12px">` : ''}
+        ${isB && pm && items.length > 4 ? `<input class="search" type="search" id="pModelSearch" placeholder="Search ${pm === '__none' ? 'these' : esc(pm)} models – name, size or GC number" value="${esc(ui.pQ || '')}" autocomplete="off" style="margin:0 0 12px">` : ''}
         ${items.length ? `<div id="pItems">` + items.map(row).join('') + `</div>` : `<p class="muted">${isB && !pm ? 'Tap a make above to see its models.' : 'Nothing here yet.'}</p>`}
         <p class="muted" id="pNone" hidden>No model matches that.</p>
         ${mine.includes(c) && !n ? `<button type="button" class="btn ghost block" data-act="pCatDel" style="margin-bottom:12px">Delete the empty category ${esc(c)}</button>` : ''}</div>`;
@@ -2785,10 +2785,10 @@ function inf(path, label, o = {}) {
   return `<label class="f"><span>${label}</span>${el}${o.hint ? `<small>${o.hint}</small>` : ''}</label>`;
 }
 
-/* Quotes, Invoices, Expenses, Ledger and Accountant share the Money tab: this is the switch at the top of all five */
+/* Dashboard, Quotes, Invoices, Expenses, Ledger and Accountant share the Money tab: this is the switch at the top of all six (two rows of three) */
 function invTabs() {
-  const on = ['quotes', 'exp', 'led', 'acc'].includes(ui.invTab) ? ui.invTab : 'inv';
-  return `<div class="seg mtabs">${[['quotes', 'Quotes'], ['inv', 'Invoices'], ['exp', 'Expenses'], ['led', 'Ledger'], ['acc', 'Accountant']].map(([k, l]) => `<button type="button" class="${on === k ? 'on' : ''}" data-act="invTab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const on = ui.view === 'dash' ? 'dash' : ['quotes', 'exp', 'led', 'acc'].includes(ui.invTab) ? ui.invTab : 'inv';
+  return `<div class="seg mtabs">${[['dash', 'Dashboard'], ['quotes', 'Quotes'], ['inv', 'Invoices'], ['exp', 'Expenses'], ['led', 'Ledger'], ['acc', 'Accountant']].map(([k, l]) => `<button type="button" class="${on === k ? 'on' : ''}" data-act="invTab" data-t="${k}">${l}</button>`).join('')}</div>`;
 }
 function renderQuotes(v) {
   const f = ui.qFilter || 'all';
@@ -2849,7 +2849,7 @@ function renderInvoices(v) {
 /* saved properties for the customer on this invoice: tap one to use it (a search box appears when there are lots) */
 function invPropPick(i) {
   const cu = customers.find(c => c.id === i.customerId), ps = cu ? (cu.properties || []) : [];
-  if (ps.length > 5) return `<div class="small muted" style="margin:4px 0">Saved properties for ${esc(cu.name)} – search and tap one:</div><input class="search" id="invPropSearch" placeholder="Search ${ps.length} properties – street, town or postcode" autocomplete="off"><div id="invPropList"></div>`;
+  if (ps.length > 5) return `<div class="small muted" style="margin:4px 0">Saved properties for ${esc(cu.name)} – search and tap one:</div><input class="search" type="search" id="invPropSearch" placeholder="Search ${ps.length} properties – street, town or postcode" autocomplete="off"><div id="invPropList"></div>`;
   if (ps.length) return `<div class="small muted" style="margin:4px 0">Saved properties for ${esc(cu.name)} – tap the one the work was done at:</div><div class="chips">${ps.map((p, k) => `<button type="button" class="chip ${addrKey(p) === addrKey(i.jobAddress) ? 'on' : ''}" data-act="invPickProp" data-i="${k}">${esc(addrFirst(p))}</button>`).join('')}</div>`;
   return '';
 }
@@ -3450,7 +3450,7 @@ document.addEventListener('click', async e => {
     case 'newInvBlank': { const inv = newInvoice(null); persistInv(inv); invGo(inv, 'invoices'); break; }
     case 'openInv': invGo(invoices.find(x => x.id === b.dataset.id), 'invoices'); break;
     case 'invFilter': ui.invFilter = b.dataset.f; render(); break;
-    case 'invTab': ui.invTab = b.dataset.t; render(); window.scrollTo(0, 0); break;
+    case 'invTab': if (b.dataset.t === 'dash') ui.view = 'dash'; else { ui.invTab = b.dataset.t; ui.view = 'invoices'; } render(); window.scrollTo(0, 0); break;
     case 'qFilter': ui.qFilter = b.dataset.f; render(); break;
     case 'prtOpen': ui.prt = ui.prt || { preset: 'q1', from: '', to: '', basis: 'inv', status: 'all', mode: 'compact' }; prtApplyPreset(ui.prt.preset === 'custom' ? 'q1' : ui.prt.preset); ui.view = 'invPrint'; render(); break;
     case 'prtPreset': { const y = window.scrollY; prtApplyPreset(b.dataset.k); render(); window.scrollTo(0, y); break; }
