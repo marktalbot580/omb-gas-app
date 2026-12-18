@@ -1002,10 +1002,10 @@ def run():
         v360k['btn'] = has_skip
         check('install job: the commissioning checklist can be skipped when it is done elsewhere', v360k.get('btn') and v360k.get('now') == 'cleanse' and v360k.get('left') == 0 and v360k.get('wty') == 2, v360k)
         v360L = ev(pg, """(()=>{ const s={address:1,phone:1,engineerName:1,gasSafeReg:1}; const w=o=>COM.warnings(Object.assign({customer:{email:'a@b.c'}},o),s);
-          return { vai: w({make:'Vaillant',model:'ecoFIT sustain 830',maxCo:'240',maxCo2:'7.0',minCo:'',minCo2:''}).length, vaiCo: w({make:'Vaillant',model:'ecoFIT sustain',maxCo:'260',maxCo2:'9.9'}).length,
-            gen: w({make:'Vaillant',model:'ecoTEC plus',maxCo:'260',maxCo2:'9.9'}).length, wor: w({make:'Worcester Bosch',model:'Greenstar 8000 Life',maxCo:'50',maxCo2:'9.5',minCo:'80',minCo2:'8.6'}).length,
-            hint: !!COM.limitsText({make:'Vaillant',model:'ecoFIT sustain'}), none: COM.limitsText({make:'Ideal',model:'Logic'}) }; })()""")
-        check('commissioning: make-specific combustion limits from the manuals', v360L.get('vai') == 1 and v360L.get('vaiCo') == 1 and v360L.get('gen') == 0 and v360L.get('wor') == 1 and v360L.get('hint') and v360L.get('none') == '', v360L)
+          return { vai: w({make:'Vaillant',model:'ecoFIT sustain 30kW',maxCo:'240',maxCo2:'7.0',minCo:'',minCo2:''}).length, vaiCo: w({make:'Vaillant',model:'ecoFIT sustain 30kW',maxCo:'260',maxCo2:'9.9'}).length,
+            gen: w({make:'Ideal',model:'Logic',maxCo:'260',maxCo2:'9.9'}).length, wor: w({make:'Worcester Bosch',model:'Greenstar 8000 Life 30kW',maxCo:'50',maxCo2:'9.5',minCo:'80',minCo2:'8.6'}).length,
+            hint: !!COM.limitsText({make:'Vaillant',model:'ecoFIT sustain 30kW'}), none: COM.limitsText({make:'Ideal',model:'Logic'}) }; })()""")
+        check('commissioning: combustion limits come from the Boiler information card', v360L.get('vai') == 1 and v360L.get('vaiCo') == 1 and v360L.get('gen') == 0 and v360L.get('wor') == 1 and v360L.get('hint') and v360L.get('none') == '', v360L)
         # settings page shows the work type and OFTEC number
         ev(pg, "ui.view='settings'; ui.sTab='services'; render()")
         check('settings has the work type choice', ev(pg, "document.querySelectorAll('[data-wt]').length===3"))

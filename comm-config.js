@@ -53,20 +53,28 @@ const COM = (() => {
   /* CO/CO2 ratio: CO in ppm over CO2 as a fraction (1% = 10,000 ppm) */
   const ratio = (co, co2) => { const c = num(co), d = num(co2); return c !== null && d !== null && d > 0 ? c / (d * 10000) : null; };
   const ratioText = (co, co2) => { const x = ratio(co, co2); return x === null ? '' : x.toFixed(4); };
-  /* combustion limits. Default: the CO and combustion ratio check flowchart printed in the manuals (CO under 350 ppm
-     and CO/CO2 under 0.004, at maximum and minimum rate). Where a manual gives its own tighter figures for a model,
-     they are listed here with the manual they came from. Only figures read from the manuals, nothing guessed. */
-  const LIMITS = [
-    { make: /vaillant/i, model: /eco\s*fit\s*sustain/i, name: 'Vaillant ecoFIT sustain', coMax: 250, coMin: 350, ratio: 0.0031,
-      src: 'Vaillant ecoFIT sustain installation and maintenance instructions 0020230529_06' },
-    { make: /worcester/i, model: /8000\s*life/i, name: 'Worcester Greenstar 8000 Life', coMax: 250, coMin: 75, ratio: 0.004,
-      src: 'Greenstar 8000 Life instructions 6720883865 (2019/02), table 26 (natural gas)' }
-  ];
-  const DEF_LIMITS = { name: '', coMax: 350, coMin: 350, ratio: 0.004, src: '' };
-  const limitsFor = r => LIMITS.find(l => l.make.test(makeText(r) || '') && l.model.test(r.model || '')) || DEF_LIMITS;
+  /* combustion limits. The figures on the boiler's card in Boiler information (the built-in data sheets, or the engineer's
+     own figures in the Price list) are used when the make and model, or GC number, match one. Anything the card does not give
+     falls back to the CO and combustion ratio check flowchart printed in the manuals: CO under 350 ppm and CO/CO2 under
+     0.004, at maximum and minimum rate. */
+  const DEF = { coMax: 350, coMin: 350, ratio: 0.004 };
+  function limitsFor(r) {
+    const x = typeof BT !== 'undefined' ? BT.find(makeText(r), r.model, r.gc) : null;
+    const g = k => (x ? num(x['t_' + k]) : null);
+    const co = g('co'), coLow = g('coLow'), rt = g('ratio');
+    return {
+      name: x ? [x.make, x.name].filter(Boolean).join(' ') : '', src: x ? x.src || '' : '',
+      coMax: co ?? DEF.coMax, coMaxM: co !== null,
+      coMin: coLow ?? co ?? DEF.coMin, coMinM: coLow !== null || co !== null,
+      ratio: rt ?? DEF.ratio, ratioM: rt !== null
+    };
+  }
   const limitsText = r => {
-    const l = limitsFor(r); if (!l.name) return '';
-    return 'Limits in the ' + l.name + ' manual: CO ' + l.coMax + ' ppm or less at maximum rate' + (l.coMin !== l.coMax ? ' (' + l.coMin + ' ppm at minimum rate)' : '') + ', CO/CO₂ ratio ' + l.ratio + ' or less. Source: ' + l.src + '.';
+    const l = limitsFor(r), bits = [];
+    if (l.coMaxM) bits.push('CO ' + l.coMax + ' ppm or less' + (l.coMin !== l.coMax ? ' at maximum rate, ' + l.coMin + ' ppm at minimum rate' : ''));
+    if (l.ratioM) bits.push('CO/CO₂ ratio ' + l.ratio + ' or less');
+    if (!bits.length) return '';
+    return 'From the ' + l.name + ' card in Boiler information: ' + bits.join(', ') + '.' + (l.src ? ' Source: ' + l.src + '.' : '');
   };
 
   function validate(rec) {
@@ -110,13 +118,13 @@ const COM = (() => {
     if (!s.gasSafeReg) w.push('Your Gas Safe registration number is not set in Settings – it will be blank on the PDF.');
     if (!rec.customer.email) w.push('No customer email – you can still share the PDF from your phone.');
     const l = limitsFor(rec);
-    const where = l.name ? ', the limit in the ' + l.name + ' manual. Check the boiler before you leave.' : '. Check it against the manufacturer\'s limit before you leave.';
-    [['maximum', rec.maxCo, rec.maxCo2, l.coMax], ['minimum', rec.minCo, rec.minCo2, l.coMin]].forEach(([n, co, co2, coLim]) => {
-      const x = ratio(co, co2); if (x !== null && x > l.ratio) w.push('The CO/CO₂ ratio at ' + n + ' rate is ' + x.toFixed(4) + ', above ' + l.ratio + where);
-      const c = num(co); if (c !== null && c > coLim) w.push('CO at ' + n + ' rate is ' + c + ' ppm, above ' + coLim + ' ppm' + where);
+    const where = m => (m ? ', the limit on the ' + l.name + ' card in Boiler information. Check the boiler before you leave.' : '. Check it against the manufacturer\'s limit before you leave.');
+    [['maximum', rec.maxCo, rec.maxCo2, l.coMax, l.coMaxM], ['minimum', rec.minCo, rec.minCo2, l.coMin, l.coMinM]].forEach(([n, co, co2, coLim, coM]) => {
+      const x = ratio(co, co2); if (x !== null && x > l.ratio) w.push('The CO/CO₂ ratio at ' + n + ' rate is ' + x.toFixed(4) + ', above ' + l.ratio + where(l.ratioM));
+      const c = num(co); if (c !== null && c > coLim) w.push('CO at ' + n + ' rate is ' + c + ' ppm, above ' + coLim + ' ppm' + where(coM));
     });
     return w;
   }
 
-  return { STEPS, KIND, YN, PFN, UNIT, TERM, DISP, FLUE, PLUS, PARTS, WATER, num, blank, makeText, isCombi, plusFor, ratio, ratioText, LIMITS, limitsFor, limitsText, validate, warnings };
+  return { STEPS, KIND, YN, PFN, UNIT, TERM, DISP, FLUE, PLUS, PARTS, WATER, num, blank, makeText, isCombi, plusFor, ratio, ratioText, limitsFor, limitsText, validate, warnings };
 })();

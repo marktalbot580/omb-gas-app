@@ -28,6 +28,8 @@ const BT = (() => {
     ['fanFT', 'Fan pressure FAIL to (mb)', 'decimal']
   ];
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /* forms that keep one boiler's make, model and GC number at the top level (the gas check keeps a list of appliances) */
+  const flat = t => t === 'service' || t === 'commission';
   const digits = s => String(s || '').replace(/\D/g, '');
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.').replace(/[^\d.\-−]/g, '').replace('−', '-')); return isFinite(n) ? n : null; };
   const val = (x, k) => String((x && x['t_' + k]) || '').trim();
@@ -432,6 +434,10 @@ const BT = (() => {
       const make = r.make === 'Other' ? r.makeOther : r.make;
       return { mp: 'model', make, worc: /worcester/i.test(make || ''), res: { fpValue: 'fpResult', bpValue: 'bpResult', fgCoMin: 'fgResult', fgCoMax: 'fgResult', fgCo2Min: 'fgResult', fgCo2Max: 'fgResult', fgRatioMin: 'fgResult', fgRatioMax: 'fgResult', grValue: 'grResult' }, boiler: find(make, r.model, r.gc), p: { model: ['model'], fan: ['fpValue'], inlet: ['bpValue'], hi: ['grValue'], co: ['fgCoMax'], coLow: ['fgCoMin'], co2Min: ['fgCo2Min'], co2Max: ['fgCo2Max'], ratio: ['fgRatioMin', 'fgRatioMax'] } };
     }
+    if (t === 'commission') {   /* the gas rate is in m³/hr here, not kW, so it is not judged */
+      const make = r.make === 'Other' ? r.makeOther : r.make;
+      return { mp: 'model', make, worc: /worcester/i.test(make || ''), boiler: find(make, r.model, r.gc), p: { model: ['model'], fan: [], hi: [], ratio: [], inlet: ['chPress', 'dhwPress'], co: ['maxCo'], coLow: ['minCo'], co2Min: ['minCo2'], co2Max: ['maxCo2'] } };
+    }
     if (t === 'gas') {
       const i = Math.min(ui.appTab || 0, (+r.applianceCount || 1) - 1), a = (r.appliances || [])[i]; if (!a) return null;
       const P = k => 'appliances.' + i + '.' + k;
@@ -562,7 +568,7 @@ const BT = (() => {
   function fillGc(path) {
     if (typeof ui === 'undefined' || !ui.rec || ui.view !== 'form') return;
     const r = ui.rec, t = typeOf(r); let make, model, gcPath, holder, cur;
-    if (t === 'service' && path === 'model') { make = r.make === 'Other' ? r.makeOther : r.make; model = r.model; gcPath = 'gc'; holder = r; }
+    if (flat(t) && path === 'model') { make = r.make === 'Other' ? r.makeOther : r.make; model = r.model; gcPath = 'gc'; holder = r; }
     else if (t === 'gas' && /^appliances\.\d+\.model$/.test(path)) { const a = (r.appliances || [])[path.split('.')[1]]; if (!a) return; make = a.manufacturer; model = a.model; gcPath = 'appliances.' + path.split('.')[1] + '.gc'; holder = a; }
     else return;
     cur = String(holder.gc || '');
@@ -646,13 +652,13 @@ const BT = (() => {
 
 
   /* typing in the model box suggests boilers from the Price list; tapping one fills the model (and the GC number if it is empty) */
-  const modelPath = path => { const r = ui.rec; if (!r || ui.view !== 'form') return false; const t = typeOf(r); return (t === 'service' && path === 'model') || (t === 'gas' && /^appliances\.\d+\.model$/.test(path)); };
+  const modelPath = path => { const r = ui.rec; if (!r || ui.view !== 'form') return false; const t = typeOf(r); return (flat(t) && path === 'model') || (t === 'gas' && /^appliances\.\d+\.model$/.test(path)); };
   function suggest(inp, all) {
     const path = inp.dataset.k, lab = inp.closest('.f'); if (!lab) return;
     let box = document.getElementById('btSug'); if (box) box.remove();
     const toks = !all && norm(inp.value) ? String(inp.value).toLowerCase().split(/\s+/).map(norm).filter(Boolean) : [];
     if (!toks.length && !all) return;
-    const r = ui.rec, mk = norm(typeOf(r) === 'service' ? (r.make === 'Other' ? r.makeOther : r.make) : ((r.appliances || [])[+path.split('.')[1]] || {}).manufacturer);
+    const r = ui.rec, mk = norm(flat(typeOf(r)) ? (r.make === 'Other' ? r.makeOther : r.make) : ((r.appliances || [])[+path.split('.')[1]] || {}).manufacturer);
     const gcQ = !all && /^[\d\s\-]+$/.test(String(inp.value).trim()) && digits(inp.value).length >= 4 ? digits(inp.value) : '';   // a GC number typed in the model box
     const hits = gcQ ? boilers().filter(x => x.name && digits(val(x, 'gc')).includes(gcQ)).slice(0, 6) : boilers().filter(x => x.name && (!mk || !norm(x.make) || norm(x.make).includes(mk) || mk.includes(norm(x.make))) && toks.every(t => norm((x.make || '') + ' ' + x.name).includes(t))).slice(0, all ? 400 : 6);
     if (all && !mk) { toast('Choose the make first'); return; }
@@ -666,8 +672,8 @@ const BT = (() => {
       const b = ev.target.closest('[data-bts]'); if (!b) return;
       const x = boilers().find(y => y.id === b.dataset.bts); if (!x) return;
       if (gcQ) {   // found by GC number: take the right make and GC number as well, even if a different make was chosen
-        const rr = ui.rec, hold = typeOf(rr) === 'service' ? rr : (rr.appliances || [])[+path.split('.')[1]];
-        if (typeOf(rr) === 'service') { if (SVC.MAKE.includes(x.make)) { rr.make = x.make; rr.makeOther = ''; } else { rr.make = 'Other'; rr.makeOther = x.make || ''; } }
+        const rr = ui.rec, hold = flat(typeOf(rr)) ? rr : (rr.appliances || [])[+path.split('.')[1]];
+        if (flat(typeOf(rr))) { if (SVC.MAKE.includes(x.make)) { rr.make = x.make; rr.makeOther = ''; } else { rr.make = 'Other'; rr.makeOther = x.make || ''; } }
         else if (hold) hold.manufacturer = x.make || '';
         setP(rr, path, x.name); if (hold) { hold.gc = val(x, 'gc'); hold.gcAuto = hold.gc; }
         ui.pdf = null; persistRecSoon(); box.remove(); render(); toast('Make, model and GC number filled in'); later(); return;
