@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v359', items: ['Money: tapping Money at the bottom now opens the Dashboard first.'] },
   { v: 'v358', items: ['Money: the Dashboard has moved into Money. Money now has two rows of buttons: Dashboard, Quotes and Invoices, then Expenses, Ledger and Accountant.', 'Bottom bar: bigger icons and words, now there are five buttons.', 'Search boxes: every search box now has the same gold cross to clear it, in place of the phone’s own blue one.'] },
   { v: 'v357', items: ['Fault codes: fixed the keyboard not coming back when you tap the code box again.'] },
   { v: 'v356', items: ['Fault codes: choose the make and model from drop-down lists, with tidier model names. Each list shows the manual number, date and page it came from.'] },

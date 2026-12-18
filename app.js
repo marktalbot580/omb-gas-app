@@ -922,7 +922,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v358';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v359';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -3134,7 +3134,7 @@ document.addEventListener('click', async e => {
     ui.view = 'settings'; ui.sTab = ''; ui.search = ''; render(); return;
   }
   const nav = e.target.closest('[data-nav]');
-  if (nav) { e.preventDefault(); ui.view = nav.dataset.nav; if (ui.view === 'settings') ui.sTab = nav.dataset.sp || ''; ui.search = ''; render(); window.scrollTo(0, 0); return; }
+  if (nav) { e.preventDefault(); ui.view = nav.dataset.nav === 'invoices' && nav.closest('#nav') ? 'dash' : nav.dataset.nav;   /* the Money button opens the Dashboard first */ if (ui.view === 'settings') ui.sTab = nav.dataset.sp || ''; ui.search = ''; render(); window.scrollTo(0, 0); return; }
   const kv = e.target.closest('button[data-k][data-v]');
   if (kv) {
     if (CLOUD.locked()) { lockedMsg(); return; }
