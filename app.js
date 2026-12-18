@@ -2303,6 +2303,7 @@ function comReadings() {
   <h2>Combustion readings</h2>
   <div class="card">
     <p class="small muted" style="margin-top:0">At maximum rate. Take the minimum rate readings as well where the boiler allows it. The CO/CO₂ ratio is worked out for you.</p>
+    ${COM.limitsText(r) ? `<p class="small" style="margin-top:0;color:var(--gold-ink)">${esc(COM.limitsText(r))}</p>` : ''}
     ${txt('maxCo', 'CO at maximum rate (ppm)', { req: 1, mode: 'decimal' })}
     ${txt('maxCo2', 'CO₂ at maximum rate (%)', { req: 1, mode: 'decimal' })}
     ${txt('minCo', 'CO at minimum rate (ppm)', { mode: 'decimal' })}

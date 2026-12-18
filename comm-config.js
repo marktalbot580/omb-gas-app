@@ -53,6 +53,21 @@ const COM = (() => {
   /* CO/CO2 ratio: CO in ppm over CO2 as a fraction (1% = 10,000 ppm) */
   const ratio = (co, co2) => { const c = num(co), d = num(co2); return c !== null && d !== null && d > 0 ? c / (d * 10000) : null; };
   const ratioText = (co, co2) => { const x = ratio(co, co2); return x === null ? '' : x.toFixed(4); };
+  /* combustion limits. Default: the CO and combustion ratio check flowchart printed in the manuals (CO under 350 ppm
+     and CO/CO2 under 0.004, at maximum and minimum rate). Where a manual gives its own tighter figures for a model,
+     they are listed here with the manual they came from. Only figures read from the manuals, nothing guessed. */
+  const LIMITS = [
+    { make: /vaillant/i, model: /eco\s*fit\s*sustain/i, name: 'Vaillant ecoFIT sustain', coMax: 250, coMin: 350, ratio: 0.0031,
+      src: 'Vaillant ecoFIT sustain installation and maintenance instructions 0020230529_06' },
+    { make: /worcester/i, model: /8000\s*life/i, name: 'Worcester Greenstar 8000 Life', coMax: 250, coMin: 75, ratio: 0.004,
+      src: 'Greenstar 8000 Life instructions 6720883865 (2019/02), table 26 (natural gas)' }
+  ];
+  const DEF_LIMITS = { name: '', coMax: 350, coMin: 350, ratio: 0.004, src: '' };
+  const limitsFor = r => LIMITS.find(l => l.make.test(makeText(r) || '') && l.model.test(r.model || '')) || DEF_LIMITS;
+  const limitsText = r => {
+    const l = limitsFor(r); if (!l.name) return '';
+    return 'Limits in the ' + l.name + ' manual: CO ' + l.coMax + ' ppm or less at maximum rate' + (l.coMin !== l.coMax ? ' (' + l.coMin + ' ppm at minimum rate)' : '') + ', CO/CO₂ ratio ' + l.ratio + ' or less. Source: ' + l.src + '.';
+  };
 
   function validate(rec) {
     const out = [];
@@ -94,11 +109,14 @@ const COM = (() => {
     if (!s.address || !s.phone || !s.engineerName) w.push('Business and engineer details are missing in Settings – they will be blank on the PDF.');
     if (!s.gasSafeReg) w.push('Your Gas Safe registration number is not set in Settings – it will be blank on the PDF.');
     if (!rec.customer.email) w.push('No customer email – you can still share the PDF from your phone.');
-    [['maximum', rec.maxCo, rec.maxCo2], ['minimum', rec.minCo, rec.minCo2]].forEach(([n, co, co2]) => {
-      const x = ratio(co, co2); if (x !== null && x > 0.004) w.push('The CO/CO₂ ratio at ' + n + ' rate is ' + x.toFixed(4) + ', above 0.004. Check it against the manufacturer\'s limit before you leave.');
+    const l = limitsFor(rec);
+    const where = l.name ? ', the limit in the ' + l.name + ' manual. Check the boiler before you leave.' : '. Check it against the manufacturer\'s limit before you leave.';
+    [['maximum', rec.maxCo, rec.maxCo2, l.coMax], ['minimum', rec.minCo, rec.minCo2, l.coMin]].forEach(([n, co, co2, coLim]) => {
+      const x = ratio(co, co2); if (x !== null && x > l.ratio) w.push('The CO/CO₂ ratio at ' + n + ' rate is ' + x.toFixed(4) + ', above ' + l.ratio + where);
+      const c = num(co); if (c !== null && c > coLim) w.push('CO at ' + n + ' rate is ' + c + ' ppm, above ' + coLim + ' ppm' + where);
     });
     return w;
   }
 
-  return { STEPS, KIND, YN, PFN, UNIT, TERM, DISP, FLUE, PLUS, PARTS, WATER, num, blank, makeText, isCombi, plusFor, ratio, ratioText, validate, warnings };
+  return { STEPS, KIND, YN, PFN, UNIT, TERM, DISP, FLUE, PLUS, PARTS, WATER, num, blank, makeText, isCombi, plusFor, ratio, ratioText, LIMITS, limitsFor, limitsText, validate, warnings };
 })();
