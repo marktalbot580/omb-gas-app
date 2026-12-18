@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v356', items: ['Fault codes: choose the make and model from drop-down lists, with tidier model names. Each list shows the manual number, date and page it came from.'] },
   { v: 'v355', items: ['Gas pipe sizing: LPG (propane) added, for one run or several appliances. Treat the LPG results as a guide and check them: they have not been checked against a published LPG table.', 'Forms: fill in the analyser readings from a photo of the printout or screen, a file from the analyser’s phone app, or pasted text. Check them before you carry on.', 'Forms and Tools: take a photo of the boiler’s data plate to fill in the make, model and GC number.', 'New tools: Fault codes and System water volume. Fault codes covers about 6,300 codes from 270 installation manuals (Worcester Bosch, Vaillant, Glow-worm, Baxi, Ideal, Vokera, Ferroli, Alpha, Viessmann and Biasi), each with the manual and page it came from.'] },
   { v: 'v354', items: ['Tools: new Unit converter, Combi hot water check and Expansion vessel size.'] },
   { v: 'v353', items: ['Gas pipe sizing: new Several appliances option. Enter each pipe section and appliance, and it works out the sizes and shows the worst route. Natural gas only.'] },

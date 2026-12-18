@@ -1088,13 +1088,13 @@ def run():
         fc = ev(pg, "(()=>{ui.view='tools'; ui.tool='fault'; ui.fc={make:'Vaillant',set:'vai-general',q:'f28'}; render(); return document.getElementById('fcRows').innerText})()")
         check('fault codes: F.28 found for Vaillant with its source', 'F.28' in fc and 'vaillant.co.uk' in fc.lower(), fc[:200])
         fm = ev(pg, """(async()=>{ await fcLoad(); const o={}; o.lists=FC_MANUALS.length; o.makes=[...new Set(FC_MANUALS.map(x=>x.make))].length;
-          o.cited=FC_MANUALS.every(x=>x.src.length && x.src.every(r=>r[1] && /\\.pdf$/i.test(r[1])) && x.codes.length>=2);
-          ui.fc={make:'Vaillant',set:'',q:'F.28',m:''}; render(); o.merged=document.querySelectorAll('#fcRows [data-fc-set]').length;
-          const w=FC_MANUALS.find(x=>x.make==='Worcester Bosch' && /8000 Life/i.test(x.name)); ui.fc={make:w.make,set:w.id,q:'',m:''}; render(); o.page=/page/i.test(document.getElementById('fcRows').innerText);
+          o.cited=FC_MANUALS.every(x=>x.src.length && x.src.every(r=>r[1] && /page/.test(r[0]) && !/\\.pdf/i.test(r[0]+r[1])) && x.codes.length>=2);
+          ui.fc={make:'Vaillant',set:'',q:'F.28',m:''}; render(); o.merged=document.querySelectorAll('#fcRows [data-fc-go]').length;
+          const w=FC_MANUALS.find(x=>x.make==='Worcester Bosch' && /8000 Life/i.test(x.name)); ui.fc={make:w.make,set:w.id,q:'',mn:''}; render(); const tx=document.getElementById('fcRows').innerText; o.page=/page/i.test(tx) && !/computer|\\.pdf/i.test(tx);
           o.wcard=fcFor({make:'Worcester Bosch',range:'Greenstar 8000 Life',model:'30C',type:'Combi',gc:''}).filter(x=>/^m-/.test(x.id)).length;
-          ui.fc={make:'Worcester Bosch',set:'',q:'',m:'8000'}; render(); o.chips=document.querySelectorAll('#fcSets [data-fc-set]').length; return o })()""")
+          ui.fc={make:'Worcester Bosch',set:'',q:'',mn:''}; render(); const op=[...document.querySelectorAll('[data-fc-sel=model] option')].map(x=>x.textContent); o.chips=op.length; o.uniq=new Set(op).size===op.length; return o })()""")
         check('fault codes from the manuals: every list names its manual file and page', fm['lists'] > 150 and fm['makes'] >= 9 and fm['cited'] and fm['page'], fm)
-        check('fault codes: a code across many models, the model filter and boiler cards', fm['merged'] >= 2 and fm['wcard'] >= 1 and 1 <= fm['chips'] <= 14, fm)
+        check('fault codes: a code across many models, the model filter and boiler cards', fm['merged'] >= 2 and fm['wcard'] >= 1 and fm['chips'] > 20 and fm['uniq'], fm)
         ui_ok = ev(pg, """(()=>{ TL.work=true; for (const g of ['ng','lpg']) for (const on of [false,true]) { TL.pipe.gas=g; mpGet().on=on; ui.view='tools'; ui.tool='pipe'; try{ render(); }catch(e){ return g+on+': '+e } }
           for (const k of ['sv','fault','plate']){ ui.tool=k; try{ render(); }catch(e){ return k+': '+e } } return tlSections().length>=0 })()""")
         check('pipe sizing (both gases) and the new tool screens draw', ui_ok is True, ui_ok)

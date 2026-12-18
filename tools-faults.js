@@ -19,7 +19,7 @@ const FC_LIST = [
       ['2948', 'B', 'No flame signal at low output'], ['2950', 'B', 'No flame signal after the start sequence'], ['2963', 'B', 'Flow or heat exchanger sensor reading out of range'],
       ['2964', 'B', 'Flow through the heat exchanger too low'], ['2965', 'B', 'Flow temperature too high'], ['2966', 'B', 'Flow temperature in the heat exchanger rising too fast'],
       ['2967', 'B', 'Difference between flow and heat exchanger sensors too great'], ['2970', 'B', 'Heating system pressure dropping too fast'], ['2971', 'B', 'System pressure too low']] },
-  { id: 'vai-general', make: 'Vaillant', name: 'Vaillant boilers (general list)', range: /./, type: /./,
+  { id: 'vai-general', make: 'Vaillant', name: 'Any model (Vaillant website list)', range: /./, type: /./,
     src: 'Vaillant UK website, Boiler fault codes list (vaillant.co.uk/service/boiler-fault-codes). The page does not say which models each code applies to. F.22 and F.28 are also in the ecoTEC plus operating instructions 0020261390_01, Appendix C, page 19',
     url: 'https://www.vaillant.co.uk/service/boiler-fault-codes/',
     codes: [['F.0', '', 'Flow temperature sensor interrupted (open circuit)'], ['F.1', '', 'Return temperature sensor interrupted (open circuit)'], ['F.10', '', 'Flow temperature sensor short circuit'],
@@ -31,7 +31,7 @@ const FC_LIST = [
       ['F.57', '', 'Boiler not burning correctly in comfort mode'], ['F.62', '', 'Flame switch-off detected late'], ['F.70', '', 'Device Specific Number (DSN) wrong, missing or not matching the coding resistor'],
       ['F.72', '', 'Flow and return sensor temperature difference not valid'], ['F.83', '', 'Little or no temperature rise at the flow or return sensor when the burner starts'],
       ['F.84', '', 'Flow and return sensor differences not plausible'], ['F.88', '', 'Electrical connection to the gas valve interrupted']] },
-  { id: 'ideal-general', make: 'Ideal', name: 'Ideal boilers with a letter and number display (general list)', range: /./, type: /./,
+  { id: 'ideal-general', make: 'Ideal', name: 'Any model with L and F codes (Ideal website list)', range: /./, type: /./,
     src: 'Ideal Heating website, FAQ "What does my fault code mean?" (idealheating.com/support/faqs/boiler-fault-codes). The page does not say which models each code applies to. Newer models show these as F01, L02 and so on: check the model\'s own guide',
     url: 'https://idealheating.com/support/faqs/boiler-fault-codes',
     key: 'L codes are lockouts. F codes are faults. The display flashes the letter and the number.',
@@ -42,10 +42,10 @@ const FC_LIST = [
     src: 'Baxi 600 Combi 2 / 800 Combi 2 user manual 7838599-01, Troubleshooting, page 10. The full list is in the installation and servicing manual, which has not been added yet',
     codes: [['E.04.10', '', 'Frozen condensate pipe'], ['A.02.06', '', 'Boiler needs repressurising'], ['H.02.07', '', 'Boiler needs repressurising']] }
 ];
-const FC_GAPS = 'Not added yet: Potterton, Main, Intergas, Ariston and other makes with no manual on file. Lists read from the manuals were read by a computer: if a meaning looks odd, check the page named.';
+const FC_GAPS = 'No list yet for Potterton, Main, Intergas, Ariston or other makes with no manual on file. Always check the manual for the exact boiler: the same code can mean different things on different models.';
 const fcNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const fcState = () => ui.fc || (ui.fc = { make: '', set: '', q: '', m: '' });
-/* The lists read from Mark's own manuals (fault-data.js, about 300 KB) load in the background, and straight away when the
+const fcState = () => ui.fc || (ui.fc = { make: '', set: '', q: '', mn: '' });
+/* The lists read from the manuals (fault-data.js, about 300 KB) load in the background, and straight away when the
    fault codes are opened. They are kept offline with the rest of the app. */
 let fcLoadP = null;
 function fcLoad() {
@@ -60,7 +60,7 @@ let fcAllC = null;
 function fcAll() {
   if (fcAllC) return fcAllC;
   const man = (window.FC_MANUALS || []).map(x => Object.assign({}, x, {
-    man: 1, src: 'Manual ' + x.src.map(r => (r[0] ? r[0] + ', ' : '') + 'file ' + r[1]).join('. Same list in manual ') + '. Read from the manual by computer',
+    man: 1, refs: x.src, src: x.src.length === 1 ? 'Installation manual ' + x.src[0][0] : 'Installation manuals: ' + x.src.map(r => r[1] + ', ' + r[0]).join('; '),
     key: [...new Set(x.codes.map(c => c[1]).filter(t => FC_TYPES[t]))].map(t => t + ' = ' + FC_TYPES[t]).join('. ')
   }));
   fcAllC = FC_LIST.concat(man);
@@ -78,74 +78,79 @@ function fcFor(b) {
   if (!out.length) out.push(...FC_LIST.filter(x => x.make === b.make && x.range.source === '.'));
   return out.slice(0, 4);
 }
+/* the model drop-down: one line per model (a list can cover several models); a model name found in two different
+   lists gets the manual's date added so the two can be told apart */
+function fcModels(make) {
+  const out = [];
+  for (const x of fcAll().filter(z => z.make === make)) {
+    if (!x.man) { out.push({ label: x.name, id: x.id, ref: '' }); continue; }
+    for (const r of x.refs) if (!out.some(o => o.label === r[1] && o.id === x.id)) out.push({ label: r[1], id: x.id, ref: r[0] });
+  }
+  for (const o of out) if (out.some(z => z.label === o.label && z.id !== o.id)) { const d = (o.ref.match(/\(([^)]+)\)/) || [])[1] || o.ref.split(' ')[0]; if (d) o.label += ' (' + d + ' manual)'; }
+  return out.sort((p, q) => p.label.localeCompare(q.label, 'en', { numeric: true, sensitivity: 'base' }));
+}
 const fcList = id => fcAll().find(z => z.id === id);
+const fcName = id => { const x = fcList(id); return x ? (x.man ? x.models[0] : x.name) : ''; };
 const fcHit = (c, q, raw) => !q || fcNorm(c[0]) === q || fcNorm(c[0]).includes(q) || (q.length > 3 && c[2].toUpperCase().includes(raw.trim().toUpperCase()));
 const fcRow = (code, txt, sub) => `<div class="row sp" style="gap:12px;padding:8px 0;border-bottom:1px solid var(--line,#ddd5c0);align-items:flex-start"><b style="min-width:72px">${esc(code)}</b><span style="flex:1">${txt}${sub ? `<br><span class="small muted">${sub}</span>` : ''}</span></div>`;
 function fcRowsHtml() {
   const s = fcState(), q = fcNorm(s.q), all = fcAll();
-  if (!s.make && !q) return '<p class="small muted">Tap a make, or type the code shown on the boiler.</p>';
-  const sets = all.filter(x => (!s.make || x.make === s.make) && (!s.set || x.id === s.set));
-  if (s.set || sets.length === 1) {   // one list: the whole list (or the matching codes), with its source
-    const x = sets[0]; if (!x) return '';
+  if (!s.make && !q) return '<p class="small muted">Choose the make and model, or just type the code shown on the boiler.</p>';
+  if (s.set) {   // one model: its whole list (or the matching codes), with the manual it came from
+    const x = fcList(s.set); if (!x) return '';
     const rows = x.codes.filter(c => fcHit(c, q, s.q));
-    if (!rows.length) return '<p class="muted small">That code is not in this list. Check the code, or the boiler\'s own manual.</p>';
-    return `<h2 style="margin:14px 0 6px">${esc(x.make)}: ${esc(x.name)}</h2><div class="card">${rows.map(c => fcRow(c[0], esc(c[2]) + (c[1] ? ` <span class="small muted">(${esc(c[1])})</span>` : ''))).join('')}
+    if (!rows.length) return '<p class="muted small">That code is not in the list for this model. Check the code, or the boiler\'s own manual.</p>';
+    const others = x.man ? x.models.filter(m => m !== s.mn) : [];
+    return `<h2 style="margin:14px 0 6px">${esc(x.make)} ${esc(s.mn || fcName(x.id))}</h2><div class="card">${rows.map(c => fcRow(c[0], esc(c[2]) + (c[1] ? ` <span class="small muted">(${esc(c[1])})</span>` : ''))).join('')}
       ${x.key ? `<p class="small muted" style="margin:8px 0 0">${esc(x.key)}</p>` : ''}
-      ${x.models && x.models.length > 1 ? `<p class="small muted" style="margin:8px 0 0">Models: ${esc(x.models.join(', '))}</p>` : ''}
-      <p class="small muted" style="margin:8px 0 0">From: ${esc(x.src)}.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Open the maker's page</a>` : ''}</p></div>`;
+      <p class="small muted" style="margin:8px 0 0">From: ${esc(x.src)}.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Open the maker's page</a>` : ''}</p>
+      ${others.length ? `<p class="small muted" style="margin:8px 0 0">Same codes for: ${esc(others.join(', '))}.</p>` : ''}</div>`;
   }
-  if (!q) return '<p class="small muted">Type the code, or pick the model above to see its whole list.</p>';
-  /* a code across several lists: one line per meaning, with the models it comes from */
-  const hits = new Map();
+  if (!q) return '<p class="small muted">Choose the model to see its codes, or type the code.</p>';
+  /* a code with no model chosen: one line per meaning, with the models it applies to */
+  const sets = all.filter(x => !s.make || x.make === s.make), hits = new Map();
   for (const x of sets) for (const c of x.codes) if (fcHit(c, q, s.q)) {
     const k = x.make + '|' + fcNorm(c[0]) + '|' + c[2].toLowerCase(); const h = hits.get(k) || { make: x.make, c, ids: [] }; if (!h.ids.includes(x.id)) h.ids.push(x.id); hits.set(k, h);
   }
   const list = [...hits.values()].sort((a, b) => (fcNorm(a.c[0]) === q ? 0 : 1) - (fcNorm(b.c[0]) === q ? 0 : 1) || b.ids.length - a.ids.length);
   if (!list.length) return '<p class="muted small">No code like that in the lists here. It may be a code for a different model, or a list not added yet. Check the boiler\'s own manual.</p>';
   const shown = list.slice(0, 40);
-  return `<p class="small muted" style="margin:10px 0 6px">The same code can mean different things on different boilers. Tap a model to see its list and the manual page.</p><div class="card">${shown.map(h =>
-    fcRow(h.c[0], esc(h.c[2]), (s.make ? '' : esc(h.make) + ': ') + (ids => ids.slice(0, 6).map(id => { const x = fcList(id); return `<a href="#" data-fc-set="${esc(id)}">${esc(x.name)}</a>`; }).join(', ') + (ids.length > 6 ? ` and ${ids.length - 6} more` : ''))(h.ids.filter((id, i, a) => a.findIndex(z => fcList(z).name === fcList(id).name) === i)))).join('')}</div>
-    ${list.length > shown.length ? `<p class="small muted">${list.length - shown.length} more. Pick a make or model to narrow it down.</p>` : ''}`;
-}
-function fcSetChips() {
-  const s = fcState(); if (!s.make) return '';
-  const sets = fcAll().filter(x => x.make === s.make); if (sets.length < 2) return '';
-  const m = fcNorm(s.m), pick = sets.filter(x => x.id === s.set || !m || fcNorm(x.name + ' ' + (x.models || []).join(' ')).includes(m) || (x.t && x.t.includes(m)));
-  const shown = pick.slice(0, 14);
-  return shown.map(x => `<button type="button" class="chip${x.id === s.set ? ' on' : ''}" data-fc-set="${esc(x.id)}">${esc(x.name)}</button>`).join('')
-    + (pick.length > shown.length ? `<span class="small muted" style="align-self:center">and ${pick.length - shown.length} more: type the model to narrow it down</span>` : '')
-    + (!pick.length ? '<span class="small muted">No model like that for this make.</span>' : '');
+  return `<p class="small muted" style="margin:10px 0 6px">The same code can mean different things on different boilers. Tap a model to see its full list and the manual page.</p><div class="card">${shown.map(h => {
+    const names = [...new Set(h.ids.map(fcName))], ids = names.map(n => h.ids.find(i => fcName(i) === n));
+    return fcRow(h.c[0], esc(h.c[2]), (s.make ? '' : esc(h.make) + ': ') + ids.slice(0, 6).map(id => `<a href="#" data-fc-go="${esc(id)}">${esc(fcName(id))}</a>`).join(', ') + (ids.length > 6 ? ` and ${ids.length - 6} more` : ''));
+  }).join('')}</div>
+    ${list.length > shown.length ? `<p class="small muted">${list.length - shown.length} more. Choose the make or model to narrow it down.</p>` : ''}`;
 }
 function fcView() {
   const s = fcState(), all = fcAll(), makes = [...new Set(all.map(x => x.make))].sort();
   if (!window.FC_MANUALS) fcLoad().then(() => { if (ui.view === 'tools' && ui.tool === 'fault') { const y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(() => { });
-  const many = s.make && all.filter(x => x.make === s.make).length > 6;
-  return `<h1>Fault codes</h1><p class="small muted" style="margin-top:0">From the manufacturer's manual or website, with the manual and page shown. Pick the make, then type the code.</p>
-    <div class="f"><input class="search" type="search" data-fc-q value="${esc(s.q)}" placeholder="Code, e.g. F.28, L2 or 227" autocomplete="off" autocapitalize="characters"></div>
-    <div class="chips" style="margin-top:0">${makes.map(k => `<button type="button" class="chip${k === s.make ? ' on' : ''}" style="padding:10px 14px" data-fc-make="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-    ${!window.FC_MANUALS ? '<p class="small muted">Loading the lists from the manuals…</p>' : ''}
-    ${many ? `<div class="f"><input class="search" type="search" data-fc-m value="${esc(s.m || '')}" placeholder="Model, e.g. 8000 or ecoTEC plus" autocomplete="off"></div>` : ''}
-    <div class="chips" id="fcSets" style="margin-top:0">${fcSetChips()}</div>
+  const models = s.make ? fcModels(s.make) : [], cur = s.set ? s.set + '|' + s.mn : '';
+  return `<h1>Fault codes</h1><p class="small muted" style="margin-top:0">From the manufacturer's installation manual or website, with the manual and page shown.</p>
+    <div class="card">
+      <label class="f"><span>Make</span><select data-fc-sel="make"><option value="">Choose a make</option>${makes.map(k => `<option ${k === s.make ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+      ${s.make ? `<label class="f"><span>Model</span><select data-fc-sel="model"><option value="">All ${esc(s.make)} models</option>${models.map(o => { const v = o.id + '|' + o.label; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(o.label)}</option>`; }).join('')}</select></label>` : ''}
+      <label class="f"><span>Fault code</span><input class="search" type="search" data-fc-q value="${esc(s.q)}" placeholder="e.g. F.28, L2 or 227" autocomplete="off" autocapitalize="characters"></label>
+      ${!window.FC_MANUALS ? '<p class="small muted">Loading the lists from the manuals…</p>' : ''}
+    </div>
     <div id="fcRows">${fcRowsHtml()}</div>
-    <p class="small muted">${esc(FC_GAPS)} Always check the manual for the exact boiler: the same code can mean different things on different models.</p>`;
+    <p class="small muted">${esc(FC_GAPS)}</p>`;
 }
+const fcRedraw = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 document.addEventListener('input', e => {
-  const t = e.target; if (!t.hasAttribute || ui.view !== 'tools') return;
-  if (t.hasAttribute('data-fc-q')) { fcState().q = t.value; const el = document.getElementById('fcRows'); if (el) el.innerHTML = fcRowsHtml(); }
-  else if (t.hasAttribute('data-fc-m')) { fcState().m = t.value; const el = document.getElementById('fcSets'); if (el) el.innerHTML = fcSetChips(); }
+  const t = e.target; if (!t.hasAttribute || ui.view !== 'tools' || !t.hasAttribute('data-fc-q')) return;
+  fcState().q = t.value; const el = document.getElementById('fcRows'); if (el) el.innerHTML = fcRowsHtml();
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.fcSel || ui.view !== 'tools') return; const s = fcState();
+  if (t.dataset.fcSel === 'make') { s.make = t.value; s.set = ''; s.mn = ''; }
+  else { const i = t.value.indexOf('|'); s.set = i > 0 ? t.value.slice(0, i) : ''; s.mn = i > 0 ? t.value.slice(i + 1) : ''; }
+  fcRedraw();
 });
 document.addEventListener('click', e => {
   if (ui.view !== 'tools' || !e.target.closest) return;
-  const m = e.target.closest('[data-fc-make]'), st = e.target.closest('[data-fc-set]'), go = e.target.closest('[data-fc-open]'), s = fcState();
-  if (m) { s.make = s.make === m.dataset.fcMake ? '' : m.dataset.fcMake; s.set = ''; s.m = ''; const y = window.scrollY; render(); window.scrollTo(0, y); }
-  else if (st) {
-    e.preventDefault(); const x = fcList(st.dataset.fcSet); if (!x) return;
-    const fromRows = !!st.closest('#fcRows');
-    s.set = s.set === x.id && !fromRows ? '' : x.id;
-    if (fromRows) { s.make = x.make; render(); const r = document.getElementById('fcRows'); if (r && r.scrollIntoView) r.scrollIntoView(); return; }
-    const a = document.getElementById('fcSets'), r = document.getElementById('fcRows'); if (a) a.innerHTML = fcSetChips(); if (r) r.innerHTML = fcRowsHtml();
-  }
-  else if (go) { const x = fcList(go.dataset.fcOpen); if (x) { ui.fc = { make: x.make, set: x.id, q: '', m: '' }; ui.tool = 'fault'; if (typeof tlCount === 'function') tlCount('fault'); render(); window.scrollTo(0, 0); } }
+  const g = e.target.closest('[data-fc-go]'), go = e.target.closest('[data-fc-open]');
+  if (g) { e.preventDefault(); const x = fcList(g.dataset.fcGo); if (!x) return; Object.assign(fcState(), { make: x.make, set: x.id, mn: fcName(x.id) }); render(); const r = document.getElementById('fcRows'); if (r && r.scrollIntoView) r.scrollIntoView(); }
+  else if (go) { const x = fcList(go.dataset.fcOpen); if (x) { ui.fc = { make: x.make, set: x.id, q: '', mn: fcName(x.id) }; ui.tool = 'fault'; if (typeof tlCount === 'function') tlCount('fault'); render(); window.scrollTo(0, 0); } }
 });
 
 /* ---------- data plate: read the make, model, GC number and heat input from a photo ---------- */

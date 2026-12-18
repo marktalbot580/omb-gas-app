@@ -842,7 +842,7 @@ function biView() {
   if (b) return `<h1>${esc(b.model)}</h1><p class="small muted" style="margin-top:0">${esc(b.make)} ${esc(b.range)} · ${esc(b.type)} · GC ${esc(b.gc)}</p>
     ${b.sections.map(([h, rows]) => `<h2>${esc(h)}</h2><div class="card">${rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,#ddd5c0)"><span class="small muted" style="flex:1">${esc(k)}</span><b style="flex:1;text-align:right">${esc(v)}</b></div>`).join('')}</div>`).join('')}
     <p class="small muted">From: ${esc(b.src)}. Check the manual for your exact boiler before you rely on a figure.</p>
-    ${typeof fcFor === 'function' ? fcFor(b).map(x => `<button type="button" class="btn block" style="margin-bottom:8px" data-fc-open="${esc(x.id)}">Fault codes: ${esc(x.name)}</button>`).join('') : ''}
+    ${typeof fcFor === 'function' ? fcFor(b).map(x => `<button type="button" class="btn block" style="margin-bottom:8px" data-fc-open="${esc(x.id)}">Fault codes: ${esc(x.models ? x.models[0] : x.name)}</button>`).join('') : ''}
     <button class="btn ghost block" data-bi="list">Back to boiler list</button>`;
   return `<h1>Boiler information</h1><p class="small muted" style="margin-top:0">Key figures from the manufacturer's manual. Search by model or GC number.</p>
     <button type="button" class="btn block" style="margin-bottom:10px" data-tl="go" data-v="plate">📷 Read a data plate</button>
