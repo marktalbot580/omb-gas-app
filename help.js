@@ -24,11 +24,12 @@ const HELP = [
 <ul><li><b>Oil boiler service record</b>: service, commissioning or repair, with the checks, nozzle, pump pressure and flue gas readings</li><li><b>Oil tank check</b>: the tank, bund and oil supply pipework</li><li><b>Oil firing installation completion report</b></li><li><b>Landlord oil installation check record</b></li><li><b>Oil warning and advice notice</b></li><li><b>Oil tank spillage and fire risk assessment</b></li><li><b>Condensing oil boiler assessment</b></li></ul>
 <p>These follow the headings of the usual OFTEC forms, but they are this app's own records. They have no OFTEC logo or serial number and they do not replace anything issued through OFTEC, such as a completion certificate used to notify Building Control. Check what your scheme requires.</p>
 <p>Prices for the oil records go in <b>Settings → Prices</b>. The landlord check and boiler service show in <b>Annual checks due</b> once they are completed.</p>` },
-  { t: 'Starting a new record', k: 'new gas safety boiler service legionella air conditioning quote visit forms draft hide records',
-    h: `<p>On the <b>Services</b> screen tap the type of job you are doing:</p>
-<ul><li><b>Gas safety record</b> (landlord gas safety check)</li><li><b>Boiler service record</b></li><li><b>Legionella risk assessment</b></li><li><b>Air conditioning commissioning</b></li><li><b>Boiler quote</b> (see <i>Boiler quotes</i>)</li></ul>
+  { t: 'Starting a new record', k: 'new gas safety boiler service legionella air conditioning quote visit forms draft hide records job sheet breakdown repair commissioning cleanse unvented cylinder several',
+    h: `<p>On the <b>Today</b> screen tap the gold <b>New</b> button, then the type of job you are doing:</p>
+<ul><li><b>Gas safety record</b> (landlord gas safety check)</li><li><b>Boiler service record</b></li><li><b>Breakdown / repair job sheet</b> (what you found and the work done, with photos)</li><li><b>Boiler commissioning checklist</b> (a new boiler fitted)</li><li><b>System cleanse record</b> (flush, cleaner, filter and inhibitor)</li><li><b>Unvented cylinder service record</b></li><li><b>Legionella risk assessment</b></li><li><b>Air conditioning commissioning</b></li><li><b>Boiler quote</b> (see <i>Boiler quotes</i>)</li></ul>
+<p>Choosing one form opens it straight away. Doing more than one at the same property? Tap <b>Several forms at one visit</b> instead (see below).</p>
 <p>In <b>Settings → Services you offer</b>, tick <b>Gas</b>, <b>Oil</b> and <b>Air conditioning</b> to match your work, and hide any record you do not use. Change it whenever you like.</p>
-<p>The next screen lets you tick <b>everything you are doing at that property today</b>. The customer and address are entered once and shared across the forms, and you get a separate PDF for each. Tap <b>Start</b> to begin, or <b>Schedule in</b> to book the job in the calendar for later.</p>
+<p><b>Several forms at one visit</b> lets you tick <b>everything you are doing at that property today</b>. The customer and address are entered once and shared across the forms, and you get a separate PDF for each. <b>Boiler installation</b> ticks the commissioning checklist and the system cleanse record together. Tap <b>Start</b> to begin, or <b>Schedule in</b> to book the job in the calendar for later.</p>
 <p>Work through the steps using <b>Next</b> and <b>Back</b>. Your work is saved as you go. If you leave part way through it is kept as a <b>draft</b> on the home screen, and you can open it again or delete it.</p>` },
 
   { t: 'Choosing a customer and property', k: 'customer name suggestions address postcode landlord tenant property billing',
@@ -54,6 +55,12 @@ const HELP = [
 <li><b>Show workings out</b> explains each step of the sums.</li>
 <li>From a customer’s card, tap <b>Tools and calculation report</b> to make a PDF of the results with their details on top. Tick which results go in.</li>
 <li>Hide tools you do not use in <b>Settings → Screen and forms → Tools</b>.</li></ul>` },
+
+  { t: 'Boiler installs: commissioning checklist, cleanse record and Gas Safe', k: 'install new boiler commissioning checklist benchmark cleanse inhibitor gas safe notification notify building regulations warranty registration skip kyle to finish off',
+    h: `<p>Book a <b>Boiler installation</b> in the calendar, or book it from an accepted boiler quote. It opens the <b>Boiler commissioning checklist</b> and the <b>System cleanse record</b> together. The cleanse record fills in the boiler from the checklist. A job booked from a quote is invoiced from the quote, so these forms do not make a second invoice.</p>
+<p><b>Filled the commissioning in somewhere else</b>, such as the boiler maker's website? Tap <b>Skip this form</b> on its first step. You can also switch the checklist off in <b>Settings → Services you offer</b>.</p>
+<p><b>Combustion readings:</b> pick the boiler with <b>Pick model from list</b> on the boiler step. If it matches a card in <b>Tools → Boiler information</b>, the CO, CO2 and gas pressure boxes get an <b>(i)</b> button with the maker's figures and turn green or red, and the warnings use that boiler's limits. Other boilers get the general check printed in the manuals: CO under 350 ppm and a CO/CO2 ratio under 0.004.</p>
+<p><b>Gas Safe notification:</b> on the last step the app asks if the work needs notifying to Gas Safe (and, for a new boiler, about registering the warranty). If yes, it appears on the Today screen under <b>To finish off</b>, due 30 days after the job, with the details ready to copy and a link to the Gas Safe website. Tick <b>Done</b> once you have notified it. The app cannot notify Gas Safe for you.</p>` },
 
   { t: 'Flue gas analyser readings', k: 'combustion analyser flue gas co co2 ratio results see below',
     h: `<p>If you used a combustion analyser, tick that you did and enter the readings in the <b>Flue gas analysis</b> section. On the PDF, the flue gas line in the operating checks then says <b>See results below (Combustion Analyser Readings)</b> and the readings are printed underneath.</p>` },
@@ -140,12 +147,13 @@ const HELP = [
 
   { t: 'Invoices', k: 'invoice create new bill price line item vat discount sent paid due no invoice needed overdue reminder',
     h: `<p>Tap <b>Money</b> on the bottom bar, then <b>Invoices</b> or <b>Quotes</b> at the top. The Quotes tab lists every quote you have made, shows how much is waiting for an answer, and lets you start a new one.</p>
-<p>When a record is complete it shows <b>Requires invoice</b> until you deal with it.</p>
+<p>When a record is complete it shows <b>Requires invoice</b> until you deal with it. Jobs from the last 90 days that still need an invoice are listed on the <b>Today</b> screen under <b>Needs an invoice</b>, and on the Invoices tab under the <b>No invoice</b> filter.</p>
+<p>The filters on the Invoices tab are <b>All</b>, <b>Paid</b>, <b>Unpaid</b>, <b>Overdue</b>, <b>No invoice</b> and <b>Not required</b>. Under <b>No invoice</b>, tap a job to make its invoice, or tap <b>Not required</b> if you are not charging for it. <b>Not required</b> lists those jobs, and you can still open one and add an invoice. The <b>Dashboard</b> shows how many of each under <b>Jobs with no invoice</b>.</p>
 <ol><li>On the last screen of a finished visit tap <b>Create invoice</b>, or start one from the <b>Invoices</b> tab.</li>
 <li>Start typing the client name and tap a saved customer to fill in their details. Tap one of their saved properties for the address, or type a new one. Prices from Settings are filled in for you.</li>
 <li>Tap <b>+ Add a line</b> for parts, call-out or extras. The cursor jumps to the new line. Or tap <b>+ Add from my price list</b>, search, and tap an item to add it at its sale price.</li>
 <li>Set the VAT rate (use 0 for no VAT). Enter prices excluding VAT.</li>
-<li>Tap <b>View invoice (PDF)</b> to check it, then send it.</li></ol>
+<li>Tap <b>View invoice (PDF)</b> to check it, then send it. Tap <b>Email / share invoice with the ...</b> to send the invoice and the certificate or record together, or <b>Email / share invoice only</b>.</li></ol>
 <p>The <b>Paid</b> tick is at the top of the invoice, under the View invoice button. Tap <b>Mark invoice as sent</b> when you send it. If a job does not need an invoice, tap <b>Invoice not required</b> and the reminder goes away.</p>` },
 
   { t: 'Overdue invoices and payment reminders', k: 'overdue unpaid late payment reminder chase snooze invoice email',

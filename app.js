@@ -2842,11 +2842,23 @@ document.addEventListener('click', e => {
   }
   ui.invPdf = null; persistInv(i); const y = window.scrollY; render(); window.scrollTo(0, y);
 }, true);
+/* the finished forms an invoice was made for (the certificates and records that go with it) */
+const invRecs = i => (i.recIds || []).map(id => records.find(r => r.id === id)).filter(r => r && r.status === 'complete' && billable([r]).length);
+/* send the invoice and its forms together, from the invoice screen: the form PDFs are made if this phone does not have them open */
+async function invShareAll() {
+  const i = ui.inv, rs = invRecs(i); if (!rs.length) return invShare();
+  try {
+    for (const r of rs) if (!ui.pdfs[r.id]) ui.pdfs[r.id] = { blob: await buildPdf(r, settings), name: pdfName(r) };
+    if (!(ui.invPdf && ui.invPdf.id === i.id)) ui.invPdf = { id: i.id, blob: await buildInvPdf(i, settings), name: invFileName(i) };
+  } catch (err) { console.error(err); toast('Could not create the PDFs: ' + err.message); return; }
+  copyEmail((rs[0].customer || {}).email);
+  await sharePack(rs);
+}
 function invPdfHtml() {
   const i = ui.inv, p = ui.invPdf && ui.invPdf.id === i.id ? ui.invPdf : null;
   if (!p) return `<button class="btn gold block" data-act="invMakePdf">Create invoice PDF</button>`;
   return `<div class="card pdfok"><div style="font-weight:700;margin-bottom:10px">PDF ready – ${esc(p.name)}</div>
-    <button class="btn gold block" data-act="invShare">Email / share invoice</button><div style="height:8px"></div>
+    ${(() => { const rs = invRecs(i); return rs.length ? `<button class="btn gold block" data-act="invShareAll">${rs.length === 1 ? 'Email / share invoice with the ' + esc(formName(rs[0]).replace(/^./, c => c.toLowerCase())) : 'Email / share invoice with all ' + rs.length + ' forms'}</button><div style="height:8px"></div><button class="btn block" data-act="invShare">Email / share invoice only</button>` : `<button class="btn gold block" data-act="invShare">Email / share invoice</button>`; })()}<div style="height:8px"></div>
     <button class="btn block" data-act="invDl">Download PDF</button><div style="height:8px"></div>
     <button class="btn block" data-act="invView">Open PDF</button>${i.paid ? '' : `<div style="height:8px"></div><button class="btn block" data-act="invRemindBtn" data-id="${i.id}">Send payment reminder</button>${i.remindedAt ? `<p class="small muted" style="margin:6px 0 0">Last reminder sent ${ukDate(i.remindedAt)}</p>` : ''}`}</div>
     <p class="small muted">“Email / share” opens your phone’s share sheet with the invoice attached${i.customer.email ? ' – it is ready to send to ' + esc(i.customer.email) : ''}.</p>`;
@@ -3623,6 +3635,7 @@ document.addEventListener('click', async e => {
     case 'invPaidVisit': { const inv = invForVisit(jobRecs() || [ui.rec]); inv.paid = !inv.paid; inv.paidDate = inv.paid ? todayISO() : ''; if (!inv.paid) inv.payMethod = ''; persistInv(inv); const y = window.scrollY; try { ui.invPdf = { id: inv.id, blob: await buildInvPdf(inv, settings), name: invFileName(inv) }; } catch (err) { console.error(err); ui.invPdf = null; } render(); window.scrollTo(0, y); toast(inv.paid ? 'Marked as paid' : 'Marked as unpaid'); break; }
     case 'invPrep': { const inv = invForVisit(jobRecs() || [ui.rec]); try { ui.invPdf = { id: inv.id, blob: await buildInvPdf(inv, settings), name: invFileName(inv) }; render(); } catch (err) { toast('Could not create the invoice PDF: ' + err.message); } break; }
     case 'invShare': await invShare(); break;
+    case 'invShareAll': await invShareAll(); break;
     case 'invReceipt': await invReceipt(); break;
     case 'invDl': invDownload(); break;
     case 'invOpenVisit': await openInvPdf(invForVisit(jobRecs() || [ui.rec])); break;

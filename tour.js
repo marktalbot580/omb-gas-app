@@ -2,7 +2,7 @@
 (function () {
   const STEPS = [
     ['Welcome', 'This one-minute tour shows you where things are. You can skip it at any time and bring it back from Settings.'],
-    ['Start a job', 'On Today, tap New to start a gas safety check, boiler service, Legionella record, quote and more. Tick several at one property and each one gets its own PDF.'],
+    ['Start a job', 'On Today, tap New to start a gas safety check, boiler service, job sheet, commissioning checklist, quote and more. Doing more than one at a property? Choose Several forms at one visit and each one gets its own PDF.'],
     ['Your day', 'Calendar is where you book jobs in. Tick Auto schedule and the app puts that day in order by drive time. Today shows your next job with Call, Navigate and Start the forms.'],
     ['Customers', 'Customers are saved for you as you complete forms, so you never type them twice. One customer can have many property addresses, which suits a letting agent.'],
     ['Money', 'Money holds your invoices, quotes, receipts and ledger. Set your prices once in Settings, under Prices, and they are used on both.'],
