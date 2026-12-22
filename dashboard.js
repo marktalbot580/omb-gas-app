@@ -195,6 +195,7 @@
     else {
       const r = records.find(x => x.id === id); if (!r) return; returnY = y;
       const m = mates(r); ui.formFrom = { view: 'dash' }; ui.job = m.length > 1 ? m.map(x => x.id) : null; ui.rec = r; ui.step = stepsOf(r).length - 1; ui.appTab = 0; ui.showErr = false; ui.pdfs = {}; ui.view = 'form'; render();
+      if (typeOf(r) === 'quote' && m.every(x => x.status === 'complete') && !reviewIssues(m).length) makePdf(true);   // straight to its send screen, the same as from the Quotes tab
     }
     window.scrollTo(0, 0);
   }

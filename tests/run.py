@@ -164,6 +164,12 @@ def run():
         check('sharing a quote by email records that it was sent', ev(pg, "!!records[0].qSent"))
         check('Mark as sent records the day and starts the chase clock', ev(pg, "!!records[0].qSent && qSentDay(records[0])===localISO()"))
         check('chase text fills the name', 'Hi Ann' in ev(pg, "chaseText(records[0])"))
+        ev(pg, "Object.assign(records[0],{general:true,title:'New radiators',labourPrice:'850',jobAddress:'12 High Street\\nLincoln\\nLN2 1AB',inspectionDate:addDays(todayISO(),-20),qSent:Date.now()-20*864e5}); ui.view='dash'; render()")
+        pg.click('[data-fg=open][data-k=quo-1]'); pg.click('.fgitem'); pg.wait_for_selector('[data-act=sendSel]')
+        check('a waiting quote opened from the Dashboard is ready to send', ev(pg, "!document.querySelector('.card + button[data-act=makePdf]') && !!document.querySelector('[data-act=sendSel]')"))
+        check('chase buttons come first on a sent quote', ev(pg, "(()=>{const c=document.querySelector('#view .card'); return c.querySelectorAll('[data-act=qChase]').length===2 && document.querySelectorAll('[data-act=qChase]').length===2 && c.querySelectorAll('[data-act=qOutcome]').length===2})()"))
+        pg.click('[data-act=qSentToggle]')
+        check('a quote not sent yet has no chase buttons', ev(pg, "!document.querySelector('[data-act=qChase]') && document.querySelectorAll('.pdfok [data-act=qOutcome]').length===2"))
         check('no page errors in quotes', not errs, errs)
         ctx.close()
 

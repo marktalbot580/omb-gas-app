@@ -948,7 +948,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v362';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v363';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1849,6 +1849,18 @@ async function ensureInvPdf(m) {
   _invBusy = true;
   try { ui.invPdf = { id: inv.id, blob: await buildInvPdf(inv, settings), name: invFileName(inv) }; } catch (err) { console.warn(err); } finally { _invBusy = false; }
 }
+/* a quote's answer: accepted or declined, and the chase buttons while a sent quote is waiting.
+   Once the quote has been sent this is the first thing on its screen; before that it sits under the PDF in the Ready to send card. */
+const quoAnswerTop = q => typeOf(q) === 'quote' && q.status === 'complete' && !!(qSentDay(q) || q.qStatus);
+function quoAnswer(q) {
+  const can = (q.customer || {}).email || (q.customer || {}).phone;
+  const tg = (v, label) => `<button type="button" class="item tog grow ${q.qStatus === v ? 'on' : ''}" style="margin:0" data-act="qOutcome" data-id="${q.id}" data-v="${v}"><span class="box"></span><span><span class="t">${label}</span></span></button>`;
+  return `<div style="margin-bottom:10px"><div class="small muted" style="margin-bottom:6px">Quote outcome${q.qStatus ? ' · ' + (q.qStatus === 'accepted' ? 'accepted' : 'declined') + ' ' + ukDate(q.qDate) : (qSentDay(q) ? ' · sent ' + ukDate(qSentDay(q)) + ', ' + qAge(q) + ' day' + (qAge(q) === 1 ? '' : 's') + ' ago, no answer yet' : ' · not sent yet')}</div>
+    ${qWaiting(q) && qSentDay(q) && can ? `<div class="row" style="gap:8px;margin-bottom:8px">${q.customer.email ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="email">Chase by email</button>` : ''}${q.customer.phone ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="text">Chase by text</button>` : ''}</div>` : ''}
+    <div class="row" style="gap:8px">${tg('accepted', 'Accepted')}${tg('declined', 'Declined')}</div>
+    ${q.status === 'complete' && !q.qStatus ? `<button type="button" class="btn ghost block" data-act="qSentToggle" data-id="${q.id}" style="margin-top:8px">${qSentDay(q) ? 'Mark as not sent' : 'Mark as sent'}</button>` : ''}
+    ${quoSched(q)}</div>`;
+}
 function sendCard(m) {
   const inv = invForVisit(m), bm = billable(m);
   const row = (id, title, sub, extra) => `<div class="row" style="margin-bottom:10px;align-items:stretch"><button type="button" class="item tog grow ${selOn(id) ? 'on' : ''}" style="margin:0;min-width:0" data-act="selToggle" data-id="${id}"><span class="box"></span><span><span class="t">${title}</span><span class="s" style="display:block">${sub}</span></span></button>${extra}</div>`;
@@ -1862,15 +1874,7 @@ function sendCard(m) {
     if (selOn(inv.id)) paid = `<button type="button" class="item tog ${inv.paid ? 'on' : ''}" data-act="invPaidVisit" style="margin-bottom:10px"><span class="box"></span><span><span class="t">Paid</span><span class="s" style="display:block">${inv.paid ? 'Paid ' + ukDate(inv.paidDate) + ' – PAID stamp on the invoice' : 'Tick if paid on the day – adds a PAID stamp'}</span></span></button>${methodSeg(inv)}`;
   } else if (bm.length && noInv(m)) invRow = `<div class="notice" style="margin:0 0 10px">No invoice for this job – it counts as complete.</div><button class="btn block" style="margin-bottom:10px" data-act="invUndoNone">Add an invoice after all</button>`;
   else if (bm.length) invRow = `<button class="btn block" style="margin-bottom:10px" data-act="invFromVisit">Add an invoice</button><button class="btn ghost block" style="margin-bottom:10px" data-act="invNoneVisit">Invoice not required</button>`;
-  const quoteRows = m.filter(x => typeOf(x) === 'quote').map(q => {
-    const can = (q.customer || {}).email || (q.customer || {}).phone;
-    const tg = (v, label) => `<button type="button" class="item tog grow ${q.qStatus === v ? 'on' : ''}" style="margin:0" data-act="qOutcome" data-id="${q.id}" data-v="${v}"><span class="box"></span><span><span class="t">${label}</span></span></button>`;
-    return `<div style="margin-bottom:10px"><div class="small muted" style="margin-bottom:6px">Quote outcome${q.qStatus ? ' · ' + (q.qStatus === 'accepted' ? 'accepted' : 'declined') + ' ' + ukDate(q.qDate) : (qSentDay(q) ? ' · sent ' + ukDate(qSentDay(q)) + ', ' + qAge(q) + ' day' + (qAge(q) === 1 ? '' : 's') + ' ago, no answer yet' : ' · not sent yet')}</div>
-      <div class="row" style="gap:8px">${tg('accepted', 'Accepted')}${tg('declined', 'Declined')}</div>
-      ${q.status === 'complete' && !q.qStatus ? `<button type="button" class="btn ghost block" data-act="qSentToggle" data-id="${q.id}" style="margin-top:8px">${qSentDay(q) ? 'Mark as not sent' : 'Mark as sent'}</button>` : ''}
-      ${quoSched(q)}
-      ${qWaiting(q) && can ? `<div class="row" style="gap:8px;margin-top:8px">${q.customer.email ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="email">Chase by email</button>` : ''}${q.customer.phone ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="text">Chase by text</button>` : ''}</div>` : ''}</div>`;
-  }).join('');
+  const quoteRows = m.filter(x => typeOf(x) === 'quote' && !quoAnswerTop(x)).map(quoAnswer).join('');
   const n = m.filter(x => selOn(x.id)).length + (inv && selOn(inv.id) ? 1 : 0);
   return `<div class="card pdfok" style="margin-top:12px"><div style="font-weight:700;margin-bottom:10px">Ready to send</div>
     ${recRows}${quoteRows}${invRow}${paid}
@@ -1971,6 +1975,7 @@ function stepReview() {
   if (made) setTimeout(() => ensureInvPdf(m), 0); // get the invoice PDF ready in the background so sharing is instant
   const warnAll = m.filter(x => WARN.neededFor(x) && !m.some(y => isWarn(y) && y.warnFor === x.id)), needWarn = warnAll.filter(x => !x.warnNo), noWarn = warnAll.filter(x => x.warnNo);
   return `
+    ${m.filter(quoAnswerTop).map(q => `<div class="card" style="padding-bottom:4px">${quoAnswer(q)}</div>`).join('')}
     ${needWarn.map(x => `<div class="card" style="border-color:#5a2a26"><div class="t" style="color:#ff9b92;font-weight:700;margin-bottom:6px">Create a warning notice?</div>
       <p class="small muted" style="margin-top:0">This ${isSvc(x) ? 'boiler service' : 'gas safety check'} ${WARN.reasonsFor(x).length ? 'these problems: ' + esc(WARN.reasonsFor(x).join('; ')) : 'nothing failed, but "Has a warning notice been issued?" is set to YES on the Finish step'}. Would you like to create a Danger / Do Not Use Warning Notice${m.length > 1 ? '' : ' to give to the customer'}?</p>
       <div class="row"><button class="btn gold grow" data-act="addWarn" data-id="${x.id}">Yes, create one</button><button class="btn grow" data-act="warnNo" data-id="${x.id}">No, not needed</button></div>
@@ -3617,7 +3622,7 @@ document.addEventListener('click', async e => {
       if (toVisit) { try { ui.invPdf = { id: inv.id, blob: await buildInvPdf(inv, settings), name: invFileName(inv) }; } catch (err) { ui.invPdf = null; } } else ui.invPdf = null;
       render(); window.scrollTo(0, y); break;
     }
-    case 'qSentToggle': { const q = records.find(x => x.id === b.dataset.id); if (!q) break; q.qSent = qSentDay(q) ? '' : Date.now(); persistRec(q); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
+    case 'qSentToggle': { const q = records.find(x => x.id === b.dataset.id); if (!q) break; const up = quoAnswerTop(q); q.qSent = qSentDay(q) ? '' : Date.now(); persistRec(q); const y = !up && quoAnswerTop(q) ? 0 : window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'qOutcome': { const q = records.find(x => x.id === b.dataset.id); if (!q) break;
       if (b.dataset.v === 'declined' && q.qStatus !== 'declined') {   // customer changed their mind: offer to free up the calendar
         const bk = bookings.filter(x => x.fromQuote === q.id);
@@ -3625,7 +3630,8 @@ document.addEventListener('click', async e => {
           bk.forEach(x => deleteRemote('booking', x.id)); bookings = bookings.filter(x => x.fromQuote !== q.id); saveBookings(); syncAll(); q.qBooked = ''; toast('Removed from the calendar');
         }
       }
-      q.qStatus = q.qStatus === b.dataset.v ? '' : b.dataset.v; q.qDate = q.qStatus ? todayISO() : ''; persistRec(q); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
+      const up = quoAnswerTop(q);   // the answer moves to the top of the screen: go up with it
+      q.qStatus = q.qStatus === b.dataset.v ? '' : b.dataset.v; q.qDate = q.qStatus ? todayISO() : ''; persistRec(q); const y = !up && quoAnswerTop(q) ? 0 : window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'qChase': {
       const q = records.find(x => x.id === b.dataset.id); if (!q) break;
       const body = chaseText(q);
