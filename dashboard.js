@@ -52,7 +52,7 @@
       winRate: yes.length + no.length ? Math.round(yes.length / (yes.length + no.length) * 100) : null,
       returning: custs.length ? Math.round(back2.length / custs.length * 100) : null,
       daysToPay: waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length * 10) / 10 : null,
-      quotes: { all: qv(quotes), yes: qv(yes), no: qv(no), wait: qv(quotes.filter(q => !q.qStatus)) },
+      quotes: { all: qv(quotes), yes: qv(yes), no: qv(no), wait: qv(quotes.filter(q => !q.qStatus && qSentDay(q))), unsent: qv(quotes.filter(q => !q.qStatus && !qSentDay(q))) },
       top: [...cust.values()].sort((a, b) => b.v - a.v).slice(0, 5).map(c => ({ ...c, forms: done.filter(r => (c.id && r.customerId === c.id) || String((r.customer || {}).name || '').trim().toLowerCase() === c.l.toLowerCase()) }))
     };
   }
@@ -176,7 +176,7 @@
       <div class="card">${chart(months(year))}</div>
       <div class="fgcols">
         <div><h2>Who owes you, and how late</h2><div class="card">${F.owed ? bars(F.ages, a => a.n ? ` <small class="muted">(${a.n})</small>` : '', 'age', owing) : '<p class="small muted" style="margin:0">Nothing is waiting to be paid.</p>'}</div></div>
-        <div><h2>Quotes, last ${words}</h2><div class="card">${q.all.n ? `${bars([{ l: 'Accepted', v: q.yes.v, n: q.yes.n, list: q.yes.list }, { l: 'Waiting for an answer', v: q.wait.v, n: q.wait.n, list: q.wait.list }, { l: 'Declined', v: q.no.v, n: q.no.n, list: q.no.list }], x => ` <small class="muted">(${x.n})</small>`, 'quo', quoted)}
+        <div><h2>Quotes, last ${words}</h2><div class="card">${q.all.n ? `${bars([{ l: 'Accepted', v: q.yes.v, n: q.yes.n, list: q.yes.list }, { l: 'Waiting for an answer', v: q.wait.v, n: q.wait.n, list: q.wait.list }, { l: 'Not sent yet', v: q.unsent.v, n: q.unsent.n, list: q.unsent.list }, { l: 'Declined', v: q.no.v, n: q.no.n, list: q.no.list }], x => ` <small class="muted">(${x.n})</small>`, 'quo', quoted)}
           <p class="small muted" style="margin:8px 0 0">${decided ? `You won ${q.yes.n} of the ${decided} answered.` : 'Mark quotes accepted or declined to see how many you win.'}</p>` : `<p class="small muted" style="margin:0">No finished quotes in the last ${words}.</p>`}</div></div>
       </div>
       <h2>Top clients, last ${words}</h2><div class="card">${N.top.length ? clients(N.top) : `<p class="small muted" style="margin:0">No invoices in the last ${words}.</p>`}</div>

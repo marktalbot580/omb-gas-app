@@ -664,6 +664,7 @@ function fitBoxes() { document.querySelectorAll('#view textarea').forEach(fitBox
 document.addEventListener('input', e => { if (e.target && e.target.tagName === 'TEXTAREA') fitBox(e.target); });
 function render() {
   const v = $('#view'), nav = $('#nav');
+  if (ui.view !== 'form') ui.newQuo = null;
   /* go back to the top only when the screen, step or tab changes; picking an address or ticking something redraws in place and keeps your position */
   const rk = [ui.view, ui.rec && ui.rec.id, ui.step, ui.appTab, ui.sTab, ui.cTab, ui.calMode, ui.inv && ui.inv.id, ui.cust && ui.cust.id, ui.book && ui.book.id].join('|');
   if (rk !== ui._rk) window.scrollTo(0, 0);
@@ -948,7 +949,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v363';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v364';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1849,16 +1850,17 @@ async function ensureInvPdf(m) {
   _invBusy = true;
   try { ui.invPdf = { id: inv.id, blob: await buildInvPdf(inv, settings), name: invFileName(inv) }; } catch (err) { console.warn(err); } finally { _invBusy = false; }
 }
-/* a quote's answer: accepted or declined, and the chase buttons while a sent quote is waiting.
-   Once the quote has been sent this is the first thing on its screen; before that it sits under the PDF in the Ready to send card. */
-const quoAnswerTop = q => typeOf(q) === 'quote' && q.status === 'complete' && !!(qSentDay(q) || q.qStatus);
+/* a quote's answer, first on a finished quote's screen. Not sent yet: Email / share and Mark as sent. Sent and waiting: the chase buttons.
+   Only a quote finished a moment ago and not sent yet (ui.newQuo) keeps it lower down, in the Ready to send card with its own share button. */
+const quoAnswerTop = q => typeOf(q) === 'quote' && q.status === 'complete' && !!(qSentDay(q) || q.qStatus || ui.newQuo !== q.id);
 function quoAnswer(q) {
   const can = (q.customer || {}).email || (q.customer || {}).phone;
   const tg = (v, label) => `<button type="button" class="item tog grow ${q.qStatus === v ? 'on' : ''}" style="margin:0" data-act="qOutcome" data-id="${q.id}" data-v="${v}"><span class="box"></span><span><span class="t">${label}</span></span></button>`;
   return `<div style="margin-bottom:10px"><div class="small muted" style="margin-bottom:6px">Quote outcome${q.qStatus ? ' · ' + (q.qStatus === 'accepted' ? 'accepted' : 'declined') + ' ' + ukDate(q.qDate) : (qSentDay(q) ? ' · sent ' + ukDate(qSentDay(q)) + ', ' + qAge(q) + ' day' + (qAge(q) === 1 ? '' : 's') + ' ago, no answer yet' : ' · not sent yet')}</div>
+    ${qWaiting(q) && !qSentDay(q) && quoAnswerTop(q) ? `${ui.pdfs[q.id] ? `<button type="button" class="btn gold block" data-act="sharePdf" data-id="${q.id}" style="margin-bottom:8px">Email / share this quote</button>` : ''}<button type="button" class="btn block" data-act="qSentToggle" data-id="${q.id}" style="margin-bottom:8px">Already sent it? Mark as sent</button>` : ''}
     ${qWaiting(q) && qSentDay(q) && can ? `<div class="row" style="gap:8px;margin-bottom:8px">${q.customer.email ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="email">Chase by email</button>` : ''}${q.customer.phone ? `<button type="button" class="btn grow" data-act="qChase" data-id="${q.id}" data-how="text">Chase by text</button>` : ''}</div>` : ''}
     <div class="row" style="gap:8px">${tg('accepted', 'Accepted')}${tg('declined', 'Declined')}</div>
-    ${q.status === 'complete' && !q.qStatus ? `<button type="button" class="btn ghost block" data-act="qSentToggle" data-id="${q.id}" style="margin-top:8px">${qSentDay(q) ? 'Mark as not sent' : 'Mark as sent'}</button>` : ''}
+    ${q.status === 'complete' && !q.qStatus && (qSentDay(q) || !quoAnswerTop(q)) ? `<button type="button" class="btn ghost block" data-act="qSentToggle" data-id="${q.id}" style="margin-top:8px">${qSentDay(q) ? 'Mark as not sent' : 'Mark as sent'}</button>` : ''}
     ${quoSched(q)}</div>`;
 }
 function sendCard(m) {
@@ -2900,7 +2902,7 @@ function renderQuotes(v) {
     ${recOn('quote') ? `<button class="btn gold block" data-act="newRec" data-type="quote">+ New boiler quote</button><div style="height:8px"></div>` : ''}
     ${recOn('gquote') ? `<button class="btn gold block" data-act="newRec" data-type="gquote">+ New quote (any job)</button><div style="height:8px"></div>` : ''}
     <div style="height:6px"></div>
-    <div class="chips">${chip('all', 'All')}${chip('waiting', 'Awaiting reply')}${chase.length ? chip('chase', 'Chase up (' + chase.length + ')') : ''}${unsent.length ? chip('unsent', 'Not sent (' + unsent.length + ')') : ''}${toSched.length ? chip('sched', 'To schedule (' + toSched.length + ')') : ''}${chip('accepted', 'Accepted')}${chip('declined', 'Declined')}${all.some(r => r.status === 'draft') ? chip('draft', 'Drafts') : ''}</div>
+    <div class="chips">${chip('all', 'All')}${chip('waiting', 'Awaiting reply')}${chase.length ? chip('chase', 'Chase up (' + chase.length + ')') : ''}${unsent.length ? chip('unsent', 'Not sent yet (' + unsent.length + ')') : ''}${toSched.length ? chip('sched', 'To schedule (' + toSched.length + ')') : ''}${chip('accepted', 'Accepted')}${chip('declined', 'Declined')}${all.some(r => r.status === 'draft') ? chip('draft', 'Drafts') : ''}</div>
     ${shown.length ? shown.map(r => `${r.status === 'draft' ? '<div class="itemw">' : ''}
       <button class="item" data-act="openRec" data-id="${r.id}">
         <div class="row sp"><span class="t">${esc(r.customer.name || 'No customer yet')}</span><span class="badges">${r.status === 'draft' ? '<span class="badge draft">draft</span>' : quoBadge(r)}</span></div>
@@ -3463,7 +3465,7 @@ document.addEventListener('click', async e => {
       r.defects.push(...add); r.defectCount = String(r.defects.length); persistRec(r); ui.pdf = null; render(); toast(`Added ${add.length} item${add.length > 1 ? 's' : ''}`); break;
     }
     case 'makePdf': await makePdf(); break;
-    case 'sharePdf': await sharePdf(records.find(x => x.id === b.dataset.id) || r); break;
+    case 'sharePdf': { const x = records.find(z => z.id === b.dataset.id) || r; await sharePdf(x); if (isQuo(x) && ui.view === 'form') render(); break; }   // a quote just sent shows its chase buttons
     case 'sharePdfAll': await sharePdfAll(); break;
     case 'dlPdf': downloadPdf(records.find(x => x.id === b.dataset.id) || r); break;
     case 'editRec': { const x = records.find(q => q.id === b.dataset.id); if (!x) break; ui.rec = x; ui.step = 1; ui.appTab = 0; ui.showErr = false; ui.pdfs = {}; ui.pdf = null; ui.view = 'form'; render(); break; }
@@ -3905,6 +3907,7 @@ async function makePdf(quiet) {
     for (const r of m) {
       const blob = await buildPdf(r, settings);
       ui.pdfs[r.id] = { blob, name: pdfName(r) };
+      if (isQuo(r) && r.status !== 'complete') ui.newQuo = r.id;
       r.status = 'complete'; r.completedAt = r.completedAt || Date.now(); persistRec(r);
     }
     /* make the invoice at the same time when every service has a price in Settings (otherwise "Add an invoice" lets you type the price) */
