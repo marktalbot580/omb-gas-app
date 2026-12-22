@@ -176,7 +176,7 @@ const HELP = [
 
   { t: 'Updating the app', k: 'update version old new latest refresh not updating reload cache',
     h: `<p>The app updates itself when it can, but you can force it:</p>
-<ol><li>Go to <b>Settings → Account and subscription</b>. The <b>App version</b> box is there.</li>
+<ol><li>Go to <b>Settings</b>. The <b>App version</b> box is at the top of the page.</li>
 <li>Tap <b>Update app now</b>.</li></ol>
 <p>It shows the version on your phone and the newest version online. Your records, customers and photos are not touched.</p>
 <p>If you were told a new version is out and the number has not changed, wait a few minutes and try again. Update every device you use so they all match.</p>` },
@@ -193,7 +193,7 @@ const HELP = [
 <li>If a subscription ends, you can still view, download and export your records, but you cannot create or change them until you subscribe again.</li></ul>` },
 
   { t: 'Something is not working', k: 'problem error fix help stuck confirmation email junk spam contact support',
-    h: `<ul><li><b>Old version showing:</b> Settings, Account and subscription, then <b>Update app now</b>.</li>
+    h: `<ul><li><b>Old version showing:</b> go to <b>Settings</b> and tap <b>Update app now</b> at the top.</li>
 <li><b>Confirmation email did not arrive:</b> check your junk or spam folder, then use the resend button on the sign-up screen.</li>
 <li><b>A button looks greyed out:</b> a required answer on that step is missing. Look for the highlighted box.</li>
 <li><b>Wrong details on a PDF:</b> fix them in Settings or the record, then tap <b>Re-create documents</b> on the last step.</li></ul>

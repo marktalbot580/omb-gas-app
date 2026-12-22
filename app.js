@@ -949,13 +949,13 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v364';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v365';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
     const t = await (await fetch('sw.js?x=' + Date.now(), { cache: 'no-store' })).text();
     const m = t.match(/omb-gas-(v\d+)/); el.textContent = m ? m[1] : 'unknown';
-    if (m && m[1] !== APP_VERSION) el.style.color = 'var(--warn)';
+    if (m && m[1] !== APP_VERSION) { el.style.color = 'var(--warn)'; const b = document.querySelector('[data-act=forceUpdate]'); if (b) b.classList.add('gold'); }
   } catch (e) { el.textContent = 'offline'; }
 }
 async function forceUpdate() {
@@ -1085,7 +1085,7 @@ const SET_DESC = {
   quotes: 'What is included as standard, and your terms.',
   calendar: 'Working days, time off, appointment length, and moving appointments in or out.',
   messages: 'The wording of texts and emails to customers, and when they are offered.',
-  account: 'Your sign-in, subscription and app version.',
+  account: 'Your sign-in, subscription and sample data.',
   backup: 'Keep a safe copy of your customers and records.',
   screen: 'Colours, maps, form filling, tools and saved defect wording.',
   help: 'The guide, what has changed, and how to tell us something.'
@@ -1099,7 +1099,7 @@ function setMenu() {
   const days = WD_NAMES.filter(([n]) => workDays().includes(n)).map(x => x[1]), run = days.length > 2 && WD_NAMES.findIndex(x => x[1] === days[days.length - 1]) - WD_NAMES.findIndex(x => x[1] === days[0]) === days.length - 1;
   const hours = (settings.dayStart || '09:00') + (settings.dayEnd ? ' to ' + settings.dayEnd : ' start');
   const a = CLOUD.on ? CLOUD.access() : null, sub = CLOUD.on ? CLOUD.sub() : null;
-  const plan = !a ? 'App version ' + APP_VERSION : !sub ? 'Subscription and app version' : a.comped ? 'Free pass' : a.paid ? (a.pastDue ? 'Last payment failed' : 'Subscribed') : a.trial ? `Free trial, ${a.days} day${a.days === 1 ? '' : 's'} left` : 'Not subscribed';
+  const plan = !a ? 'Sample data' : !sub ? 'Subscription and sample data' : a.comped ? 'Free pass' : a.paid ? (a.pastDue ? 'Last payment failed' : 'Subscribed') : a.trial ? `Free trial, ${a.days} day${a.days === 1 ? '' : 's'} left` : 'Not subscribed';
   const last = bkGet().last;
   const R = (k, t, s, warn, keys) => ({ k, t, s: warn || s, warn: !!warn, keys });
   return [
@@ -1118,15 +1118,25 @@ function setMenu() {
       R('messages', 'Customer messages', 'Reminders, chasing, on my way', '', 'reminder wording overdue invoice quote chase on my way text appointment email gmail outlook message')
     ]],
     ['App', [
-      R('account', 'Account and subscription', plan, a && a.pastDue ? 'Last payment failed' : '', 'account sign in log out subscription billing card sync update version install sample data security admin'),
+      R('account', 'Account and subscription', plan, a && a.pastDue ? 'Last payment failed' : '', 'account sign in log out subscription billing card sync install sample data security admin'),
       R('backup', 'Backup', last ? 'Last backup ' + ukDate(last) : '', last ? '' : 'Never backed up', 'backup restore export import customers invoices spreadsheet zip'),
       R('screen', 'Screen and forms', 'Appearance, maps, tools, defect wording', '', 'dark light theme colours maps navigation waze appliance details automatically time jobs tools calculator defect wording')
     ]],
     ['Help', [R('help', 'Help, what’s new, feedback', 'Guide and tour', '', 'help guide news tour feedback support')]]
   ];
 }
+/* the version and the update button sit at the top of the first Settings page */
+function versionCard() {
+  return `<div class="card" id="verCard" data-keys="app version update newest latest old number refresh">
+      <p style="margin:0 0 10px"><b>App version <span id="verHere">${APP_VERSION}</span></b><br><span class="small muted">Newest online: <b id="verNew" style="color:var(--txt)">checking…</b></span></p>
+      <button class="btn block" data-act="forceUpdate">Update app now</button>
+      <p class="small" id="updMsg" style="margin:8px 0 0;font-weight:600"></p>
+      <p class="small muted" style="margin:0">Your records, customers and photos are not touched.</p>
+    </div>`;
+}
 function setMenuHtml() {
   return `<h1>Settings</h1>
+    ${versionCard()}
     <input id="setSearch" type="search" placeholder="Search settings, e.g. bank, logo, VAT" autocomplete="off" aria-label="Search settings">
     ${setMenu().map(([g, rows]) => `<div class="setg"><h3>${g}</h3><div class="box">${rows.map(r => `<button type="button" class="setr" data-act="sTab" data-t="${r.k}" data-keys="${esc((r.t + ' ' + r.keys).toLowerCase())}"><span><b>${r.t}</b><span class="${r.warn ? 'warn' : ''}">${esc(r.s || '')}</span></span><i>›</i></button>`).join('')}</div></div>`).join('')}
     <p class="muted" id="setNone" hidden>No setting matches that. Try another word.</p>`;
@@ -1138,6 +1148,8 @@ function setFilter(q) {
     g.querySelectorAll('.setr').forEach(r => { const ok = words.every(w => r.dataset.keys.includes(w)); r.style.display = ok ? '' : 'none'; shown = shown || ok; });
     g.style.display = shown ? '' : 'none'; any = any || shown;
   });
+  const vc = document.getElementById('verCard');
+  if (vc) { const ok = words.every(w => vc.dataset.keys.includes(w)); vc.style.display = ok ? '' : 'none'; any = any || ok; }
   const n = document.getElementById('setNone'); if (n) n.hidden = any;
 }
 function renderSettings(v) {
@@ -1323,13 +1335,6 @@ function renderSettings(v) {
     ${pg('account')}
     ${CLOUD.on ? accountCard() : ''}
     ${installCard(true)}
-    <h2>App version</h2>
-    <div class="card">
-      <p class="small muted" style="margin-top:0">This phone is running <b id="verHere" style="color:var(--txt)">${APP_VERSION}</b> · newest online: <b id="verNew" style="color:var(--txt)">checking…</b></p>
-      <button class="btn block" data-act="forceUpdate">Update app now</button>
-      <p class="small" id="updMsg" style="margin:8px 0 0;font-weight:600"></p>
-      <p class="small muted" style="margin-bottom:0">Clears the saved copy of the app and reloads the newest version. Your records, customers and photos are not touched.</p>
-    </div>
     <h2>Sample data</h2>
     <div class="card">
       <p class="small muted" style="margin-top:0">${SAMPLE.has() ? 'Sample customers and example forms are on this phone, marked “Sample”. Open them to see how the forms and PDFs look.' : 'Adds two made-up customers and an example of every form so you can see how they look.'}</p>
