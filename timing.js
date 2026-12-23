@@ -33,9 +33,12 @@
     const m = mins(r);
     if (!r.tIn && (r.status !== 'draft' || r.inspectionDate !== todayISO())) return '';   // nobody arrives at a job that is finished or not today
     if (!r.tIn) return `<div class="card tmcard"><button type="button" class="btn block" data-tm="in">Arrived – start the clock</button></div>`;
-    return `<div class="card tmcard"><div class="row sp"><b>Time on site</b><span>${r.tOut ? (m ? long(m) : '') : 'Clock running'}</span></div>
-      <div class="tmrow"><label class="f"><span>Arrived</span><input type="time" data-tmv="tIn" value="${hm(r.tIn)}"></label><label class="f"><span>Left</span><input type="time" data-tmv="tOut" value="${r.tOut ? hm(r.tOut) : ''}"></label></div>
-      <div class="tmrow">${r.tOut ? '' : '<button type="button" class="btn" data-tm="out">Finished – stop the clock</button>'}<button type="button" class="btn" data-tm="clear">Don’t time this job</button></div></div>`;
+    const state = r.tOut ? (m ? long(m) : '') : 'Clock running';
+    const body = `<div class="tmrow"><label class="f"><span>Arrived</span><input type="time" data-tmv="tIn" value="${hm(r.tIn)}"></label><label class="f"><span>Left</span><input type="time" data-tmv="tOut" value="${r.tOut ? hm(r.tOut) : ''}"></label></div>
+      <div class="tmrow">${r.tOut ? '' : '<button type="button" class="btn" data-tm="out">Finished – stop the clock</button>'}<button type="button" class="btn" data-tm="clear">Don’t time this job</button></div>`;
+    /* first step: one line, so the customer boxes are not pushed down; the last step has room to show it all */
+    if (ui.step !== 0) return `<div class="card tmcard"><div class="row sp"><b>Time on site</b><span>${state}</span></div>${body}</div>`;
+    return `<details class="card tmcard tmfold"${ui.tmOpen === r.id ? ' open' : ''}><summary data-tmfold="${esc(r.id)}"><b>Time on site</b><span>${state}${r.tOut ? '' : ' · since ' + hm(r.tIn)}</span></summary>${body}</details>`;
   }
   /* the appointment screen: Arrived and Finished, or the time the forms recorded */
   function bookCard(B) {
@@ -93,6 +96,10 @@
     }
   };
   const redraw = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  /* remember it was opened, so changing a time does not fold it shut */
+  window.addEventListener('click', e => {
+    const s = e.target.closest && e.target.closest('[data-tmfold]'); if (s) ui.tmOpen = s.parentNode.open ? '' : s.dataset.tmfold;
+  });
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-tm]'); if (!b) return;
     const a = b.dataset.tm, now = Date.now();

@@ -208,8 +208,7 @@ function renderCal(v) {
   v.innerHTML = `<h1>Calendar</h1>
     ${calSeg(mode)}
     ${body}
-    <div style="height:10px"></div><button type="button" class="btn block" data-act="offOpen">Time off</button>
-    <div style="height:10px"></div><button class="btn block" data-act="syncNow">Sync now</button>
+    <div class="calextra"><button type="button" class="btn" data-act="offOpen">Time off</button><button type="button" class="btn" data-act="syncNow">Sync now</button></div>
     <div style="height:10px"></div><button class="btn ghost block" data-nav="home">Back to services</button>`;
 }
 function newBook(o) {

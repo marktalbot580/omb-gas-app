@@ -681,6 +681,15 @@ function render() {
   if (ui.view === 'settings') checkVersion();
 }
 PH.tidy(records, expenses.flatMap(e => e.photos || [])).then(n => { if (n) saveRecords(); }).catch(() => { });
+/* small line icons used inside text and buttons */
+const li = d => `<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const LI = {
+  call: li('<path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.500-2 4.500 1.500v3a2 2 0 0 1-2.200 2C10.500 18.800 5.200 13.500 4.500 5.700a2 2 0 0 1 2-2.200z"/>'),
+  text: li('<path d="M4 5h16v11H9l-5 4z"/>'),
+  pin: li('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+  plus: li('<path d="M12 5v14M5 12h14"/>'),
+  doc: li('<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'),
+};
 const ICON = {
   dash: '<svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-8M12 20V5M17 20v-5"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -839,7 +848,7 @@ function renderPick(v) {
 function renderCustomers(v) {
   v.innerHTML = `
     <h1>Customers</h1>
-    <input class="search" type="search" id="custSearch" placeholder="Search name, phone, address, invoice or cert no." value="${esc(ui.search)}">
+    <input class="search" type="search" id="custSearch" placeholder="Name, address, phone or ref no." aria-label="Search by name, phone, address, invoice or certificate number" value="${esc(ui.search)}">
     <div class="seg custsort" style="margin-bottom:12px">${[['az', 'A–Z'], ['used', 'Most used'], ['fav', '♥ Favourites']].map(([k, l]) => `<button type="button" data-act="custSort" data-s="${k}" class="${custSort() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="custList"></div>
     <button class="btn gold fab" data-act="newCust">+ Customer</button>`;
@@ -878,10 +887,10 @@ function paintCustList() {
       <button type="button" class="cmain" data-act="editCust" data-id="${c.id}">
         <div class="t">${esc(c.name)}</div>
         <div class="s">${esc([c.phone, c.email].filter(Boolean).join(' · ') || 'No contact details')}${mode === 'used' ? ` · ${uses[c.id]} form${uses[c.id] === 1 ? '' : 's'}` : ''}</div>
-        ${hit[c.id] ? `<div class="s" style="color:var(--gold2)">&#128205; ${esc(addrLine(hit[c.id]))}</div>` : ''}
-        ${refHit[c.id] ? `<div class="s" style="color:var(--gold2)">&#128196; ${esc(refHit[c.id])}</div>` : ''}
+        ${hit[c.id] ? `<div class="s" style="color:var(--gold2)">${LI.pin} ${esc(addrLine(hit[c.id]))}</div>` : ''}
+        ${refHit[c.id] ? `<div class="s" style="color:var(--gold2)">${LI.doc} ${esc(refHit[c.id])}</div>` : ''}
       </button>
-      ${String(c.phone || '').replace(/\D/g, '').length >= 5 ? `<a class="callb" href="${telHref(c.phone)}" aria-label="Call ${esc(c.name)}">&#128222;</a>` : ''}
+      ${String(c.phone || '').replace(/\D/g, '').length >= 5 ? `<a class="callb" href="${telHref(c.phone)}" aria-label="Call ${esc(c.name)}">${LI.call}</a>` : ''}
       <button type="button" class="heart ${c.fav ? 'on' : ''}" data-act="favCust" data-id="${c.id}" aria-label="${c.fav ? 'Remove from favourites' : 'Add to favourites'}">${c.fav ? '♥' : '♡'}</button>
     </div>`).join('') : `<div class="empty">${!customers.length ? 'No customers yet. Add one here, or they are saved automatically when you complete a form.' : mode === 'fav' && !q ? 'No favourites yet. Tap the ♡ beside a customer to add one.' : 'No matches. Try part of the name, the phone number or the postcode.'}</div>`;
 }
@@ -904,11 +913,11 @@ function custAppts(c) {
 /* four big buttons at the top of a saved customer: call, text, navigate, new job */
 function custQuick(c) {
   const ph = String(c.phone || ''), digits = ph.replace(/\D/g, ''), props = (c.properties || []).filter(Boolean);
-  const call = digits.length >= 5 ? `<a class="qk" href="${telHref(ph)}"><span>&#128222;</span>Call</a>` : '<span class="qk off"><span>&#128222;</span>Call</span>';
-  const text = isMobileNo(ph) ? `<a class="qk" href="sms:${esc(ph.replace(/[^\d+]/g, ''))}"><span>&#128172;</span>Text</a>` : '<span class="qk off"><span>&#128172;</span>Text</span>';
-  const nav = props.length === 1 ? `<a class="qk" href="${esc(mapsUrl(props[0]))}" target="_blank" rel="noopener"><span>&#128205;</span>Navigate</a>`
-    : props.length > 1 ? '<button type="button" class="qk" data-act="cTab" data-t="nav"><span>&#128205;</span>Navigate</button>' : '<span class="qk off"><span>&#128205;</span>Navigate</span>';
-  return `<div class="qkrow">${call}${text}${nav}<button type="button" class="qk" data-act="recForCust"><span>&#10133;</span>New job</button></div>`;
+  const call = digits.length >= 5 ? `<a class="qk" href="${telHref(ph)}"><span>${LI.call}</span>Call</a>` : `<span class="qk off"><span>${LI.call}</span>Call</span>`;
+  const text = isMobileNo(ph) ? `<a class="qk" href="sms:${esc(ph.replace(/[^\d+]/g, ''))}"><span>${LI.text}</span>Text</a>` : `<span class="qk off"><span>${LI.text}</span>Text</span>`;
+  const nav = props.length === 1 ? `<a class="qk" href="${esc(mapsUrl(props[0]))}" target="_blank" rel="noopener"><span>${LI.pin}</span>Navigate</a>`
+    : props.length > 1 ? `<button type="button" class="qk" data-act="cTab" data-t="nav"><span>${LI.pin}</span>Navigate</button>` : `<span class="qk off"><span>${LI.pin}</span>Navigate</span>`;
+  return `<div class="qkrow">${call}${text}${nav}<button type="button" class="qk" data-act="recForCust"><span>${LI.plus}</span>New job</button></div>`;
 }
 function renderCustEdit(v) {
   const c = ui.cust, cTab = c._new ? 'cust' : (ui.cTab || 'cust');
@@ -934,7 +943,7 @@ function renderCustEdit(v) {
     </div>
     ${c._new ? '' : `<div data-ctab="nav" ${cTab === 'nav' ? '' : 'hidden'}>
     <h2 style="margin-top:0">Navigate</h2>
-${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties.map(p => `<a class="item" style="display:block;text-decoration:none;color:inherit" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener"><div class="t">&#128205; ${esc(addrFirst(p))}</div><div class="s">${esc(p.split('\n').slice(1).join(', ') || 'Open in Google Maps')}</div></a>`).join('') : '<div class="empty">No property addresses yet. Add one on the Customer tab.</div>'}
+${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties.map(p => `<a class="item" style="display:block;text-decoration:none;color:inherit" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener"><div class="t">${LI.pin} ${esc(addrFirst(p))}</div><div class="s">${esc(p.split('\n').slice(1).join(', ') || 'Open in Google Maps')}</div></a>`).join('') : '<div class="empty">No property addresses yet. Add one on the Customer tab.</div>'}
     </div>`}
     ${c._new ? '' : `<div data-ctab="appl" ${cTab === 'appl' ? '' : 'hidden'}>
     <p class="small muted" style="margin-top:0">Every appliance on this customer's records, with the make, model and GC number. It fills itself in each time you complete a record.</p>
@@ -949,7 +958,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v365';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v366';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1671,7 +1680,7 @@ const mapsUrl = a => {   // the maps app is chosen in Settings > App & account >
   if (app === 'waze') return 'https://waze.com/ul?navigate=yes&q=' + t;
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + t;
 };
-const navBtnHtml = a => String(a || '').trim().length >= 4 ? `<a class="btn block" style="text-align:center;text-decoration:none;margin-top:10px" href="${esc(mapsUrl(a))}" target="_blank" rel="noopener">&#128205; Navigate to this property</a>` : '';
+const navBtnHtml = a => String(a || '').trim().length >= 4 ? `<a class="btn block" style="text-align:center;text-decoration:none;margin-top:10px" href="${esc(mapsUrl(a))}" target="_blank" rel="noopener">${LI.pin} Navigate to this property</a>` : '';
 function stepCustomer() {
   const r = ui.rec, cu = customers.find(c => c.id === r.customerId);
   return `
@@ -2907,7 +2916,7 @@ function renderQuotes(v) {
     ${recOn('quote') ? `<button class="btn gold block" data-act="newRec" data-type="quote">+ New boiler quote</button><div style="height:8px"></div>` : ''}
     ${recOn('gquote') ? `<button class="btn gold block" data-act="newRec" data-type="gquote">+ New quote (any job)</button><div style="height:8px"></div>` : ''}
     <div style="height:6px"></div>
-    <div class="chips">${chip('all', 'All')}${chip('waiting', 'Awaiting reply')}${chase.length ? chip('chase', 'Chase up (' + chase.length + ')') : ''}${unsent.length ? chip('unsent', 'Not sent yet (' + unsent.length + ')') : ''}${toSched.length ? chip('sched', 'To schedule (' + toSched.length + ')') : ''}${chip('accepted', 'Accepted')}${chip('declined', 'Declined')}${all.some(r => r.status === 'draft') ? chip('draft', 'Drafts') : ''}</div>
+    <div class="chips tall">${chip('all', 'All')}${chip('waiting', 'Awaiting reply')}${chase.length ? chip('chase', 'Chase up (' + chase.length + ')') : ''}${unsent.length ? chip('unsent', 'Not sent yet (' + unsent.length + ')') : ''}${toSched.length ? chip('sched', 'To schedule (' + toSched.length + ')') : ''}${chip('accepted', 'Accepted')}${chip('declined', 'Declined')}${all.some(r => r.status === 'draft') ? chip('draft', 'Drafts') : ''}</div>
     ${shown.length ? shown.map(r => `${r.status === 'draft' ? '<div class="itemw">' : ''}
       <button class="item" data-act="openRec" data-id="${r.id}">
         <div class="row sp"><span class="t">${esc(r.customer.name || 'No customer yet')}</span><span class="badges">${r.status === 'draft' ? '<span class="badge draft">draft</span>' : quoBadge(r)}</span></div>
@@ -2936,7 +2945,7 @@ function renderInvoices(v) {
     <button class="btn gold block" data-act="newInvBlank">+ New invoice</button>
     <div style="height:8px"></div>
     <div style="height:14px"></div>
-    <div class="chips">${chip('all', 'All')}${chip('paid', 'Paid')}${chip('unpaid', 'Unpaid')}${chip('overdue', 'Overdue' + (late.length ? ' (' + late.length + ')' : ''))}${chip('toinv', 'No invoice' + (ti.length ? ' (' + ti.length + ')' : ''))}${chip('notreq', 'Not required')}</div>
+    <div class="chips tall">${chip('all', 'All')}${chip('paid', 'Paid')}${chip('unpaid', 'Unpaid')}${chip('overdue', 'Overdue' + (late.length ? ' (' + late.length + ')' : ''))}${chip('toinv', 'No invoice' + (ti.length ? ' (' + ti.length + ')' : ''))}${chip('notreq', 'Not required')}</div>
     ${f === 'notreq' ? (() => { const nr = invGaps(true).map(x => ({ ...x, nr: 1 })); return nr.length ? `<p class="small muted" style="margin:0 0 8px">Jobs from the last ${TOINV_DAYS} days marked Invoice not required. Tap one to open it, and Add an invoice after all if you change your mind.</p>` + nr.map(toInvRow).join('') : '<div class="empty">No jobs marked not required in the last ' + TOINV_DAYS + ' days.</div>'; })() : f === 'toinv' ? (ti.length ? `<p class="small muted" style="margin:0 0 8px">Finished jobs from the last ${TOINV_DAYS} days with no invoice, or an invoice not sent yet. Tap a job to make or send its invoice. Tap Not required if you are not charging for it.</p>` + ti.map(toInvRowNo).join('') : '<div class="empty">Every finished job from the last ' + TOINV_DAYS + ' days has its invoice.</div>') : shown.length ? shown.map(i => `
       <button class="item" data-act="openInv" data-id="${i.id}">
         <div class="row sp"><span class="t">${esc(i.customer.name || 'No customer')}</span><span class="badge ${invStatus(i)}">${invStatus(i) === 'overdue' && typeof daysLate === 'function' ? daysLate(i) + (daysLate(i) === 1 ? ' day late' : ' days late') : invStatus(i)}</span></div>

@@ -857,6 +857,8 @@ def run():
         ev(pg, "(()=>{const i=newInvoice(records); i.lines=[{d:'Work',q:'1',p:'90'}]; persistInv(i)})()")
         check('invoiced per hour uses the visit invoice', ev(pg, "(()=>{const T=timeStats(addDays(todayISO(),-7), todayISO()); return T.perHour===r2(invTotals(invoices[0]).total/0.75)})()"))
         ev(pg, "ui.view='form'; ui.step=0; render()")
+        check('time on site is one line on the first page until tapped', ev(pg, "!!document.querySelector('.tmfold:not([open])')"))
+        pg.click('.tmfold > summary')
         pg.click('[data-tm="clear"]')
         check('a job can be left untimed, and stays untimed', ev(pg, "records.every(r=>!r.tIn && !r.tOut && r.tNo)"))
         ev(pg, "(()=>{records.length=0; const B=newBook({base:{types:['other'],other:'Tap change',name:'Ann',date:todayISO()}}); bookings.push({...B}); ui.book={...B}; ui.view='book'; render()})()")
