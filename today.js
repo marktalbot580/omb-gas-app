@@ -48,8 +48,8 @@ function tagFor(b) {
   if (typeof bkClash === 'function' && bkClash(b)) return '<span class="tag bad"><i></i>Clash</span>';
   return '<span class="tag mut"><i></i>Booked</span>';
 }
-function todayHtml() { setTimeout(nextDrive, 0); return todayHtml0(); }
-function todayHtml0() {
+function todayHtml() {
+  setTimeout(nextDrive, 0);
   const t = localISO(), td = calOn() && settings.calHome !== 'off' ? nextBookings() : [], nx = todayNext(td), rest = td.filter(b => b !== nx);
   const soon = dueSoon(), late = overdueInvs(), nJobs = bkOn(t).length;
   const parts = []; if (calOn()) parts.push(nJobs + (nJobs === 1 ? ' job today' : ' jobs today')); if (soon.length) parts.push(soon.length + ' due this week'); if (late.length) parts.push(money(owedLate()) + ' overdue');

@@ -37,7 +37,7 @@ const ZB = (() => {
     Object.entries(r.fotos || {}).forEach(([k, v]) => add(Array.isArray(v) ? v : [], 'Check ' + safe(k)));
     return out;
   }
-  async function build(mode, progress) {
+  async function build(mode, progress, skipped = []) {          // skipped: collects the PDFs that could not be made
     await load();
     const F = window.fflate, files = {}, used = new Set();
     const uniq = p => { let q = p, n = 2; while (used.has(q.toLowerCase())) q = p.replace(/(\.\w+)?$/, ` (${n++})$1`); used.add(q.toLowerCase()); return q; };
@@ -68,7 +68,7 @@ const ZB = (() => {
       }
       if (mode === 'all') {
         try { const blob = await buildPdf(r, settings); files[uniq(`${cf}/Certificates/${pdfName(r)}`)] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]; }
-        catch (e) { console.warn('pdf skipped', e); }
+        catch (e) { console.warn('pdf skipped', e); skipped.push(['Certificate or record', r.customer && r.customer.name, pdfName(r)]); }
       }
       progress(++n, total);
     }
@@ -84,13 +84,23 @@ const ZB = (() => {
       try {
         const cf = 'Customers/' + folderFor(inv.customerId, inv.customer && inv.customer.name);
         const blob = await buildInvPdf(inv, settings); files[uniq(`${cf}/Invoices/${invFileName(inv)}`)] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }];
-      } catch (e) { console.warn('invoice pdf skipped', e); }
+      } catch (e) { console.warn('invoice pdf skipped', e); skipped.push(['Invoice', inv.customer && inv.customer.name, invFileName(inv)]); }
       progress(++n, total);
     }
     const data = { app: 'omb-gas', version: 2, exported: new Date().toISOString(), settings: keep, customers: customers.map(strip), records: records.map(strip), invoices, bookings, expenses, photoIndex };
     files[DATA] = enc(JSON.stringify(data));
     files['READ ME.txt'] = enc('OMB Gas Service backup, ' + todayISO() + '\r\n\r\nCustomers\\<name>\\ has each customer\'s certificates, invoices and photos.\r\n"' + DATA + '" and the "_app data" folder are what the app uses to restore. Leave them where they are.\r\nTo restore: OMB Gas Service > Settings > Backup > Restore from a backup, and choose this file.\r\nThis file holds customer details. Keep it somewhere private. Bank details are not included.\r\n');
     return F.zipSync(files);
+  }
+  /* stays on screen until closed: a message that fades would be easy to miss */
+  function showSkipped(skipped) {
+    const o = document.createElement('div'); o.className = 'bkm';
+    o.innerHTML = `<div class="gate-card" style="margin:auto"><h2>Backup saved, but ${skipped.length === 1 ? '1 PDF is' : skipped.length + ' PDFs are'} missing</h2>
+      <p class="gate-small">Your records are in the backup and can be restored. These PDFs could not be made, so they are not in the customer folders:</p>
+      ${skipped.map(([kind, name, file]) => `<p class="gate-small" style="overflow-wrap:anywhere"><b>${esc(name || 'Customer')}</b><br>${kind}: ${esc(file)}</p>`).join('')}
+      <button class="btn gold block">OK</button></div>`;
+    o.querySelector('button').onclick = () => o.remove();
+    document.body.appendChild(o);
   }
   async function lock(zip, pw) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -102,11 +112,12 @@ const ZB = (() => {
     const pw = await pwBox('make'); if (pw === null) return;
     try {
       toast('Building your backup...');
-      let zip = await build(mode, (a, b) => { if (b > 5 && a % 5 === 0) toast(`Building your backup... ${a} of ${b}`); });
+      const skipped = [];
+      let zip = await build(mode, (a, b) => { if (b > 5 && a % 5 === 0) toast(`Building your backup... ${a} of ${b}`); }, skipped);
       if (pw) zip = await lock(zip, pw);
       const name = `OMB backup ${todayISO()}${pw ? ' (password).ombzip' : '.zip'}`;
       const blob = new Blob([zip], { type: pw ? 'application/octet-stream' : 'application/zip' });
-      if (await saveFile(blob, name, blob.type)) { bkSet({ last: todayISO(), snooze: '' }); if (ui.view === 'home' || ui.view === 'settings') render(); toast('Backup saved'); }
+      if (await saveFile(blob, name, blob.type)) { bkSet({ last: todayISO(), snooze: '' }); if (ui.view === 'home' || ui.view === 'settings') render(); if (skipped.length) showSkipped(skipped); else toast('Backup saved'); }
     } catch (err) { console.error(err); toast('Could not make the backup: ' + err.message); }
   }
   /* is this file a zip backup? returns the backup data (same shape as the .json one), null if not a zip, or false if cancelled/wrong password */

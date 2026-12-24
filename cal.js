@@ -21,10 +21,10 @@ function otwText(b) {
   const first = greetName(b.name), map = { name: first, time: b.time || '', address: String(b.address || '').replace(/\s*\n+\s*/g, ', '), business: settings.businessName || '' };
   const eta = otwEta(b), tpl = String(settings.calOtw || OTW_DEFAULT);
   if (tpl.includes('{eta}')) map.eta = eta || (settings.calOtw ? '' : 'See you shortly.');
-  else { map.eta = ''; if (eta) { const i = tpl.indexOf('\n'); return otwText0(b, i < 0 ? tpl + ' ' + eta : tpl.slice(0, i) + ' ' + eta + tpl.slice(i), map); } }
-  return otwText0(b, tpl, map);
+  else { map.eta = ''; if (eta) { const i = tpl.indexOf('\n'); return otwText0(i < 0 ? tpl + ' ' + eta : tpl.slice(0, i) + ' ' + eta + tpl.slice(i), map); } }
+  return otwText0(tpl, map);
 }
-function otwText0(b, tpl, map) {
+function otwText0(tpl, map) {
   return String(tpl).replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m)).replace(/\s+at\s*([.,])/g, '$1').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();   // no address: drop the dangling "at"
 }
 /* day-before reminder: tap-to-send text / email for tomorrow's appointments (nothing is sent automatically) */

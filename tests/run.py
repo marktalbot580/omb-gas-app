@@ -1504,6 +1504,18 @@ def run():
           return {rec:records.length>=n0, cust:customers.length>0, ph:!!(await PH.get('ph_t1'))}})()""")
         check('restoring from the zip brings back records, customers and photos', r['rec'] and r['cust'] and r['ph'], r)
         check('settings offers the folder backup and restore accepts zip', ev(pg, "ui.view='settings';ui.sTab='backup';render();!!document.querySelector('[data-act=expZip]')&&document.querySelector('#restoreFile').accept.includes('.zip')"))
+        # a PDF that cannot be made is named on screen, not silently left out
+        ev(pg, "window._bp=window.buildPdf;window._sf=window.saveFile;window.buildPdf=async()=>{throw new Error('boom')};window.saveFile=async()=>true;void ZB.exportZip()")
+        pg.click('.bkm [data-w="all"]')
+        pg.click('.bkm [data-w="none"]')
+        pg.wait_for_selector('.bkm h2:has-text("missing")', timeout=60000)
+        txt = pg.inner_text('.bkm')
+        check('backup lists the PDFs it could not make', 'Certificate or record' in txt and '.pdf' in txt, txt[:300])
+        pg.screenshot(path='/tmp/skipped-phone.png')
+        pg.set_viewport_size({'width': 1366, 'height': 768}); pg.screenshot(path='/tmp/skipped-laptop.png')
+        pg.click('.bkm button:has-text("OK")')
+        check('the missing PDF box closes', pg.locator('.bkm').count() == 0)
+        ev(pg, "window.buildPdf=window._bp;window.saveFile=window._sf")
         check('no page errors in zip backup', not errs, errs)
         ctx.close()
 

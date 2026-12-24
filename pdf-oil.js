@@ -165,7 +165,6 @@ async function drawOilPdf(rec, s, lv, kind) {
   D.forEach((d, i) => box(T[i], M + i * (bw + g3), bw, y, d, bh));
   y += bh + GAP;
 
-  const kv = (label, v) => [{ t: label, b: 1 }, v];
   const unit = (v, u) => (String(v ?? '').trim() ? v + ' ' + u : '');
   /* four-column key / value layout: two items per row */
   const cols4 = [{ h: 'Item', w: 36 }, { h: 'Details', w: 60 }, { h: 'Item', w: 36 }, { h: 'Details', w: 60 }];
