@@ -2446,6 +2446,47 @@ def run():
         check('no page errors in the diary and settings checks', not errs, errs)
         ctx.close()
 
+        # ---------- service history report ----------
+        ctx, pg, errs = fresh(b)
+        ev(pg, """(()=>{customers.push({id:'h1',name:'Sam Hill',email:'sam@example.com',phone:'',billing:'',properties:['4 Oak Road\\nLincoln','9 Elm Close\\nLincoln']});
+          const mk=(type,addr,date,status,extra)=>{const r=newRecord(customers[customers.length-1],type);r.jobAddress=addr;r.inspectionDate=date;r.status=status;Object.assign(r,extra||{});records.push(r);return r};
+          const g=mk('gas','4 Oak Road\\nLincoln','2025-03-02','complete',{defectCount:'1',defects:[{text:'Flue seal split',cls:'AR',action:'Capped',app:0}]});
+          g.appliances[0].manufacturer='Baxi';g.appliances[0].model='830';g.appliances[0].safe='No';g.dfRes={g0:{d:'2025-03-09'}};
+          mk('service','4 Oak Road\\nLincoln','2026-03-01','complete',{make:'Baxi',model:'830',safe:'YES'});
+          mk('service','4 Oak Road\\nLincoln','2026-05-01','draft');
+          mk('quote','4 Oak Road\\nLincoln','2026-06-01','complete');
+          mk('service','9 Elm Close\\nLincoln','2024-01-01','complete');
+          records.push(Object.assign(newRecord(null,'service'),{customerId:'other',customer:{name:'New Owner'},jobAddress:'4 Oak Road\\nLincoln',status:'complete'}));
+          ui.cust=customers[customers.length-1];ui.cTab='jobs';ui.view='custEdit';render()})()""")
+        P = ev(pg, "SVCH.properties(ui.cust).map(p=>[p.addr.split('\\n')[0], p.list.map(r=>r.inspectionDate)])")
+        check('history lists finished jobs per property, newest first, without drafts, quotes or other customers', P == [['4 Oak Road', ['2026-03-01', '2025-03-02']], ['9 Elm Close', ['2024-01-01']]], P)
+        T = ev(pg, "JSON.stringify(SVCH.properties(ui.cust)[0].list.map(SVCH.entry))")
+        check('history shows the defect and that it was fixed', 'At risk: Flue seal split' in T and 'Marked fixed on 09/03/2025' in T and 'Baxi 830' in T, T)
+        pg.click('[data-act=svchOpen]')
+        check('two properties asks which one', ev(pg, "document.querySelectorAll('#svchSheet [data-act=svchProp]').length===2 && !!document.querySelector('#svchSheet [data-act=svchAll]')"))
+        pg.screenshot(path='/tmp/history-pick.png')
+        pg.click('#svchSheet [data-act=svchAll]')
+        pg.wait_for_selector('#svchSheet [data-act=svchSave]')
+        with pg.expect_download() as dl:
+            pg.click('[data-act=svchSave]')
+        d = dl.value
+        d.save_as('/tmp/history-all.pdf')
+        check('one PDF for all properties', d.suggested_filename == 'Service history - all properties - Sam Hill.pdf' and open('/tmp/history-all.pdf', 'rb').read(4) == b'%PDF', d.suggested_filename)
+        pg.click('[data-act=svchClose]')
+        pg.click('[data-act=svchOpen]')
+        pg.click('#svchSheet [data-act=svchProp]')
+        pg.wait_for_selector('#svchSheet [data-act=svchSave]')
+        with pg.expect_download() as dl:
+            pg.click('[data-act=svchSave]')
+        d = dl.value
+        d.save_as('/tmp/history.pdf')
+        check('the history PDF is made and named for the property', d.suggested_filename == 'Service history - 4 Oak Road.pdf' and open('/tmp/history.pdf', 'rb').read(4) == b'%PDF', d.suggested_filename)
+        pg.screenshot(path='/tmp/history-sheet.png')
+        pg.click('[data-act=svchClose]')
+        pg.screenshot(path='/tmp/history-tab.png')
+        check('no page errors in the service history checks', not errs, errs)
+        ctx.close()
+
         b.close()
 
     failed = [r for r in results if not r[1]]

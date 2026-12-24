@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v368', items: ['New: Service history report. Open a customer, tap Previous jobs, then Service history report to email a PDF of the finished jobs at one property, or at all of their properties in one report.'] },
   { v: 'v367', items: ['Backup as folders: if a PDF cannot be made, the app now tells you which ones are missing. Before, it said Backup saved and left them out.'] },
   { v: 'v366', items: ['Forms: Time on site is now one line on the first page. Tap it to change the times or stop the clock.', 'A missing box now says what is needed underneath it.', 'Call, Text, Navigate and New job have new matching icons.', 'Calendar: Time off and Sync now sit side by side.', 'Money, Invoices: bigger filter buttons.'] },
   { v: 'v365', items: ['Settings: the app version and the Update app now button are now at the top of the first Settings page. They used to be inside Account and subscription.'] },

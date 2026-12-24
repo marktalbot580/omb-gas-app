@@ -111,7 +111,7 @@ const HELP = [
 <p>Below are three tabs:</p>
 <ul><li><b>Customer:</b> their name, phone, email, billing address and property addresses. Start forms or tools for them from here.</li>
 <li><b>Appliances:</b> the appliances recorded at their properties.</li>
-<li><b>Previous jobs:</b> their upcoming appointments, saved reports, and every job you have done for them.</li></ul>
+<li><b>Previous jobs:</b> their upcoming appointments, saved reports, and every job you have done for them. Tap <b>Service history report</b> to email or save a PDF of the finished jobs at one property, or all their properties in one. Drafts and quotes are left out.</li></ul>
 <p>Deleting a customer does not delete their past records.</p>` },
 
   { t: 'Other jobs and the timer', k: 'other job timer clock time tap leak quick on the spot stopped me',
