@@ -1545,6 +1545,110 @@ def run():
         check('no page errors on owner page', not errs, errs)
         ctx.close()
 
+        # ---------- account security and the bigger Admin page (v370), against a pretend server ----------
+        import base64, time
+        jwt = lambda aal: 'x.' + base64.urlsafe_b64encode(json.dumps({'aal': aal}).encode()).decode().rstrip('=') + '.y'
+        srv = {'factor': False, 'calls': [], 'paid': False, 'old': False, 'pw': 'oldpassword'}
+        people = [{'user_id': f'u{i}', 'email': f'user{i:02d}@x.com', 'created_at': '2026-09-01T10:00:00Z', 'confirmed': True, 'status': 'past_due' if i == 3 else 'active', 'comped': False, 'total': 60} for i in range(60)]
+        def fake(route):
+            rq = route.request; path = rq.url.split('.supabase.co')[1]; m = rq.method
+            body = json.loads(rq.post_data) if rq.post_data else {}
+            srv['calls'].append((m, path, body))
+            def send(j, code=200): route.fulfill(status=code, content_type='application/json', body=json.dumps(j), headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'})
+            if m == 'OPTIONS': return send({})
+            tok = lambda aal: {'access_token': jwt(aal), 'refresh_token': 'r', 'expires_at': int(time.time()) + 3600, 'user': {'id': 'me', 'email': 'me@x.com'}}
+            if 'grant_type=password' in path: return send(tok('aal1')) if body['password'] == srv['pw'] else send({'error_description': 'Invalid login credentials'}, 400)
+            if path.startswith('/auth/v1/user'): return send({'id': 'me', 'email': 'me@x.com', 'factors': [{'id': 'f1', 'factor_type': 'totp', 'status': 'verified'}] if srv['factor'] else []})
+            if path.endswith('/factors'): return send({'id': 'f1', 'totp': {'qr_code': '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>', 'secret': 'ABCD EFGH', 'uri': 'otpauth://totp/x'}})
+            if path.endswith('/challenge'): return send({'id': 'c1'})
+            if path.endswith('/verify'):
+                if body['code'] != '123456': return send({'msg': 'Invalid TOTP code entered'}, 422)
+                srv['factor'] = True; return send(tok('aal2'))
+            if '/rpc/' in path:
+                n = path.split('/rpc/')[1]
+                if n in ('admin_counts', 'admin_users') and srv['old']: return send({'message': 'Could not find the function in the schema cache'}, 404)
+                if n == 'admin_counts': return send({'all': 2501, 'trial': 2000, 'paying': 500, 'free': 1, 'ended': 0, 'failed': 3, 'cancelled': 0, 'ending': 0})
+                if n == 'admin_users':
+                    l = [p for p in people if body['q'] in p['email']]
+                    return send([dict(p, total=len(l)) for p in l[:body['lim']]])
+                if n == 'admin_overview': return send(people)
+                if n == 'delete_blocker': return send('You still have a paid subscription.' if srv['paid'] else '')
+                if n == 'admin_feedback': return send([])
+                return send(None)
+            if path.endswith('/object/list/files'): return send([] if any(c[0] == 'DELETE' and c[1].endswith('/object/files') for c in srv['calls']) else [{'name': 'p1.json'}])
+            if path.endswith('/object/files') and m == 'DELETE': return send([{'name': 'me/p1.json'}])
+            return send([])
+        ctx, pg, errs = fresh(b, mobile=True)
+        pg.route('https://*.supabase.co/**', fake)
+        ev(pg, "localStorage.setItem('omb_session', JSON.stringify({access_token:'%s',refresh_token:'r',expires_at:%d,user:{id:'me',email:'me@x.com'}})); localStorage.setItem('omb_sub', JSON.stringify({status:'trialing',trial_end:'2030-01-01T00:00:00Z',checked:Date.now()}))" % (jwt('aal1'), int(time.time()) + 3600))
+        pg.reload(); pg.wait_for_function("typeof accountAct==='function' && CLOUD.signedIn()")
+        txt = lambda: ev(pg, "document.querySelector('#view').innerText")
+        wait = lambda t: pg.wait_for_function("t => document.querySelector('#view').innerText.includes(t)", arg=t)
+        def settle(): pg.wait_for_timeout(500)
+        ev(pg, "ui.view='settings'; ui.sTab='account'; render()")
+        check('account page offers email, password and delete', all(x in txt() for x in ['Change email', 'Change password', 'Delete my account']))
+        pg.click('#view [data-act=acOpen][data-v=pw]'); pg.wait_for_selector('#acNew')
+        pg.fill('#acPw', 'wrong'); pg.fill('#acNew', 'newpassword1'); pg.fill('#acNew2', 'newpassword1'); pg.click('#view [data-act=acPass]'); settle()
+        check('wrong password is refused and nothing changes', 'That password is not right' in txt() and not any(c[0] == 'PUT' for c in srv['calls']), txt()[-300:])
+        pg.fill('#acPw', 'oldpassword'); pg.click('#view [data-act=acPass]'); settle()
+        check('password changes when the current one is right', any(c[0] == 'PUT' and c[2].get('password') == 'newpassword1' for c in srv['calls']))
+        pg.click('#view [data-act=acOpen][data-v=email]'); pg.wait_for_selector('#acEmail')
+        pg.fill('#acEmail', 'new@x.com'); pg.fill('#acPw', 'oldpassword'); pg.click('#view [data-act=acEmail]'); wait('Link sent')
+        check('change of email asks the server to send a link', any(c[2].get('email') == 'new@x.com' for c in srv['calls'] if c[0] == 'PUT'))
+        srv['paid'] = True
+        pg.click('#view [data-act=acOpen][data-v=del]'); pg.wait_for_selector('#acWord')
+        pg.fill('#acPw', 'oldpassword'); pg.click('#view [data-act=acDelete]'); settle()
+        check('delete needs the word DELETE', 'Type DELETE in the box' in txt())
+        pg.fill('#acWord', 'DELETE'); pg.click('#view [data-act=acDelete]'); wait('still have a paid')
+        check('delete is refused while a subscription is live, before any photo is removed', not any(c[0] == 'DELETE' for c in srv['calls']))
+        c2, p2, e2 = fresh(b, mobile=True)
+        p2.route('https://*.supabase.co/**', lambda r: r.abort())
+        p2.evaluate("localStorage.setItem('omb_session', JSON.stringify({access_token:'a.e30.b',refresh_token:'r',expires_at:%d,user:{id:'me',email:'me@x.com'}})); localStorage.setItem('omb_sub', JSON.stringify({status:'trialing',trial_end:'2020-01-01T00:00:00Z',checked:Date.now()}))" % (int(time.time()) + 3600))
+        p2.reload(); p2.wait_for_function("typeof renderTools==='function' && CLOUD.locked()")
+        p2.evaluate("ui.view='tools'; render()")
+        t2 = p2.evaluate("document.querySelector('#view').innerText")
+        check('tools are locked once the trial has ended', 'calculators and reports are switched off' in t2 and p2.evaluate("document.querySelectorAll('#view [data-tl]').length") == 0, t2[:200])
+        p2.evaluate("localStorage.setItem('omb_sub', JSON.stringify({status:'trialing',trial_end:'2030-01-01T00:00:00Z',checked:Date.now()}))")
+        p2.reload(); p2.wait_for_function("typeof renderTools==='function' && !CLOUD.locked()")
+        p2.evaluate("ui.view='tools'; render()")
+        check('tools work during the trial', p2.evaluate("document.querySelectorAll('#view [data-tl]').length") > 3)
+        c2.close()
+        # Admin
+        ev(pg, "ui.view='admin'; ui.admin={}; render(); adminLoad()"); wait('People')
+        check('admin totals come from the database, past 1,000', '2501' in txt() and '3 payment failed' in txt())
+        check('admin list shows 25 with Show more, and no delete buttons on it', ev(pg, "[document.querySelectorAll('[data-act=adOpen]').length, document.querySelectorAll('[data-act=adminDelete]').length, !!document.querySelector('[data-act=adMore]'), document.documentElement.scrollWidth<=innerWidth]") == [25, 0, True, True])
+        pg.screenshot(path='/tmp/admin.png', full_page=True)
+        pg.fill('#adSearch', 'user07'); pg.click('#view [data-act=adFind]'); wait('1 person')
+        pg.click('#view [data-act=adOpen]')
+        check('tapping a person opens their page with the actions', all(x in txt() for x in ['user07@x.com', 'Give free pass', 'Delete this user']))
+        pg.screenshot(path='/tmp/person.png')
+        pg.click('#view .fgback button')
+        check('Back on a person page returns to the Admin list', ev(pg, "ui.view==='admin' && !ui.admin.person && document.querySelectorAll('[data-act=adOpen]').length===1"))
+        pg.click('#view [data-act=adTwoStart]'); pg.wait_for_selector('#view img[alt="Code to scan"]')
+        check('two-step set-up shows the key and square', 'ABCD EFGH' in txt() and ev(pg, "document.querySelector('img[alt=\"Code to scan\"]').naturalWidth") > 0)
+        pg.screenshot(path='/tmp/two.png', full_page=True)
+        pg.fill('#adCode', '000000'); pg.click('#view [data-act=adTwoConfirm]'); wait('That code is not right')
+        pg.fill('#adCode', '123456'); pg.click('#view [data-act=adTwoConfirm]'); wait('On. Admin asks')
+        check('two-step turns on with the right code', srv['factor'])
+        ev(pg, "const s=JSON.parse(localStorage.getItem('omb_session')); s.access_token='%s'; localStorage.setItem('omb_session', JSON.stringify(s))" % jwt('aal1'))
+        pg.reload(); pg.wait_for_function("typeof accountAct==='function' && CLOUD.signedIn()")
+        srv['calls'].clear(); ev(pg, "ui.view='admin'; ui.admin={}; render(); adminLoad()"); wait('Enter your code')
+        check('after a fresh login Admin asks for the code and loads nothing first', not any('admin_' in c[1] for c in srv['calls']))
+        pg.fill('#adCode', '123456'); pg.click('#view [data-act=adCode]'); wait('People')
+        srv['old'] = True; ev(pg, "ui.admin={}; render(); adminLoad()"); wait('v370-admin-account.sql')
+        check('Admin still works before the database step is run', ev(pg, "document.querySelectorAll('[data-act=adOpen]').length") == 25)
+        # delete for real
+        srv['paid'] = False; srv['calls'].clear()
+        ev(pg, "ui.view='settings'; ui.sTab='account'; ui.acct={}; render()")
+        pg.click('#view [data-act=acOpen][data-v=del]'); pg.wait_for_selector('#acCode')
+        pg.screenshot(path='/tmp/delete.png', full_page=True)
+        pg.fill('#acWord', 'delete'); pg.fill('#acPw', 'oldpassword'); pg.fill('#acCode', '123456'); pg.click('#view [data-act=acDelete]')
+        pg.wait_for_function("!localStorage.getItem('omb_session')")
+        order = [c[1].split('/')[-1] for c in srv['calls'] if c[0] == 'DELETE' or 'delete_my' in c[1]]
+        check('deleting removes photos first, then the account, then signs out', order == ['files', 'delete_my_account'], order)
+        check('no page errors in account and admin pages', not errs, errs)
+        ctx.close()
+
         # ---------- 12g. appliance details copied automatically from last visit ----------
         ctx, pg, errs = fresh(b)
         ev(pg, 'SAMPLE.add()')

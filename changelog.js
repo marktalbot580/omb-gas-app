@@ -1,5 +1,6 @@
 /* What's new: plain-English notes, newest first. Add one entry per version. */
 const NEWS = [
+  { v: 'v370', items: ['New: change your email or password, or delete your account, under Settings, Account and subscription.', 'Administrator functions updated.'] },
   { v: 'v369', items: ['Service history report: new look, with a cover page and clearer visit pages.'] },
   { v: 'v368', items: ['New: Service history report. Open a customer, tap Previous jobs, then Service history report to email a PDF of the finished jobs at one property, or at all of their properties in one report.'] },
   { v: 'v367', items: ['Backup as folders: if a PDF cannot be made, the app now tells you which ones are missing. Before, it said Backup saved and left them out.'] },

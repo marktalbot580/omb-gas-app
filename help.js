@@ -190,7 +190,12 @@ const HELP = [
   { t: 'Your subscription', k: 'subscribe subscription trial free price pay card cancel billing manage stripe £15',
     h: `<p>New accounts start with a <b>14-day free trial</b>. After that the app is £15 a month.</p>
 <ul><li>Go to <b>Settings → Account and subscription</b> and tap <b>Subscribe</b> (or <b>Manage subscription</b> once subscribed) to add or change your card or to cancel.</li>
-<li>If a subscription ends, you can still view, download and export your records, but you cannot create or change them until you subscribe again.</li></ul>` },
+<li>If a subscription ends, you can still view, download and export your records, but you cannot create or change them, or use the Tools, until you subscribe again.</li></ul>` },
+
+  { t: 'Change your email or password, or delete your account', k: 'change email password delete account close remove data erase',
+    h: `<ul><li>Go to <b>Settings → Account and subscription</b> and look under <b>Sign-in and account</b>. You need a signal.</li>
+<li>A new email only takes over once you tap the link we send.</li>
+<li><b>Delete my account</b> erases everything and cannot be undone. Download a backup first. Cancel a paid subscription before you delete.</li></ul>` },
 
   { t: 'Something is not working', k: 'problem error fix help stuck confirmation email junk spam contact support',
     h: `<ul><li><b>Old version showing:</b> go to <b>Settings</b> and tap <b>Update app now</b> at the top.</li>

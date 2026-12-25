@@ -44,6 +44,7 @@
 
   const oldBack = v => [...v.querySelectorAll('button, a.btn, a[data-nav="settings"]')].find(x => !x.closest('.fgback') && (OLD.test(x.textContent.trim()) || x.dataset.act === 'pickCancel'));
   function leave() {
+    if (ui.view === 'admin' && ui.admin && ui.admin.person) return accountAct('adBack', {});   // one person's page goes back to the list
     const v = document.querySelector('#view'), old = oldBack(v);
     if (ui.view === 'form') {
       const m = jobRecs() || [ui.rec];

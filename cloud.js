@@ -86,6 +86,33 @@ const CLOUD = (() => {
   }
   const recover = email => req('/auth/v1/recover', { method: 'POST', auth: false, body: { email, redirect_to: location.origin + location.pathname } });
   const setPassword = password => req('/auth/v1/user', { method: 'PUT', body: { password } });
+  const setEmail = email => req('/auth/v1/user?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'PUT', body: { email } });
+  const checkPassword = password => signIn(session.user.email, password);
+  /* two-step login (authenticator app) */
+  const mfaFactor = async () => ((await req('/auth/v1/user')).factors || []).find(f => f.factor_type === 'totp' && f.status === 'verified') || null;
+  const mfaRemove = id => req('/auth/v1/factors/' + id, { method: 'DELETE' });
+  async function mfaEnroll() {
+    const u = await req('/auth/v1/user');
+    for (const f of (u.factors || []).filter(f => f.status !== 'verified')) await mfaRemove(f.id);   // half-finished set-ups
+    const j = await req('/auth/v1/factors', { method: 'POST', body: { factor_type: 'totp', friendly_name: 'OMB Gas ' + Date.now(), issuer: 'OMB Gas' } });
+    const q = j.totp.qr_code;
+    return { id: j.id, secret: j.totp.secret, uri: j.totp.uri, qr: /^data:/.test(q) ? q : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q) };
+  }
+  async function mfaVerify(id, code) {
+    if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit code');
+    const c = await req('/auth/v1/factors/' + id + '/challenge', { method: 'POST', body: {} });
+    setSession(await req('/auth/v1/factors/' + id + '/verify', { method: 'POST', body: { challenge_id: c.id, code } }));
+  }
+  const aal = () => { try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal || ''; } catch (e) { return ''; } };
+  /* every photo and signature file in this person's folder */
+  async function deleteFiles() {
+    for (let i = 0; i < 1000; i++) {
+      const list = await req('/storage/v1/object/list/files', { method: 'POST', body: { prefix: session.user.id, limit: 100, offset: 0 } });
+      if (!list || !list.length) return;
+      const gone = await req('/storage/v1/object/files', { method: 'DELETE', body: { prefixes: list.map(f => session.user.id + '/' + f.name) } });
+      if (!gone || !gone.length) throw new Error('Your photos could not be removed, so nothing has been deleted. Email support@ombgas.com.');
+    }
+  }
   async function signOut() { try { await req('/auth/v1/logout', { method: 'POST' }); } catch (e) { } signOutLocal(); }
 
   /* a link from the confirmation / reset email lands here with the session in the URL hash */
@@ -95,7 +122,10 @@ const CLOUD = (() => {
       note = /expired|invalid/i.test(h.get('error_description') || h.get('error_code') || '') ? 'That link has already been used or has expired. If you have already confirmed your email, just log in below.' : '';
       history.replaceState(null, '', location.pathname + location.search); return;
     }
-    if (!h.get('access_token')) return;
+    if (!h.get('access_token')) {
+      if (h.get('message')) { const m = h.get('message'); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { if (typeof toast === 'function') toast(/other email/i.test(m) ? 'Confirmed. Now tap the link sent to your other email.' : m); }, 1200); }
+      return;
+    }
     session = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_at: +h.get('expires_at') || Math.floor(Date.now() / 1000) + (+h.get('expires_in') || 3600), user: null };
     recovering = h.get('type') === 'recovery';
     history.replaceState(null, '', location.pathname + location.search);
@@ -301,7 +331,7 @@ const CLOUD = (() => {
   }
   let admin = ls.get('omb_adm', false);
   async function checkAdmin() {      // is this the owner? (the answer comes from the server, never from the app)
-    try { const v = await req('/rest/v1/rpc/is_admin', { method: 'POST', body: {} }); if (!!v !== admin) { admin = !!v; ls.set('omb_adm', admin); if (typeof ui !== 'undefined' && ui.view === 'settings') render(); } } catch (e) { }
+    try { const ask = n => req('/rest/v1/rpc/' + n, { method: 'POST', body: {} }); let v; try { v = await ask('is_owner'); } catch (e) { v = await ask('is_admin'); } if (!!v !== admin) { admin = !!v; ls.set('omb_adm', admin); if (typeof ui !== 'undefined' && ui.view === 'settings') render(); } } catch (e) { }
   }
   async function enter() {      // signed in: check the subscription, then open the app
     await loadSub(); checkAdmin();
@@ -345,7 +375,7 @@ const CLOUD = (() => {
   }
 
   return {
-    on, cfg, st, start, sync, del, paint, gate, access, fn, locked,
+    on, cfg, st, start, sync, del, paint, gate, access, fn, locked, setPassword, setEmail, checkPassword, mfaFactor, mfaEnroll, mfaVerify, mfaRemove, aal, deleteFiles,
     email: () => (session && session.user ? session.user.email : ''),
     signedIn: () => !!session,
     sub: () => sub,

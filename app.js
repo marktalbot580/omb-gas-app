@@ -959,7 +959,7 @@ ${(c.properties || []).length && (c.properties || []).length <= 8 ? c.properties
 }
 
 document.addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.hideerr) e.target.style.display = 'none'; }, true);
-const APP_VERSION = 'v369';   // keep the same as CACHE in sw.js
+const APP_VERSION = 'v370';   // keep the same as CACHE in sw.js
 async function checkVersion() {
   const el = $('#verNew'); if (!el) return;
   try {
@@ -1416,37 +1416,10 @@ function accountCard() {
       <pre id="secOut" class="small muted" style="white-space:pre-wrap;word-break:break-all;margin:8px 0 0"></pre>
       <div style="height:8px"></div><button class="btn block ghost" data-act="logout">Log out</button>
       <p class="small muted" style="margin-bottom:0">Everything you enter is saved on this phone first, so it works with no signal, and syncs to your account whenever you are online.</p>
-    </div>`;
+    </div>
+    ${acctSecurityHtml()}`;
 }
 
-/* ---------- owner's admin page: who has signed up, and free passes ---------- */
-function renderAdmin(v) {
-  const A = ui.admin || {}, rows = A.rows;
-  const state = r => r.comped ? 'free pass' : r.status === 'trialing' ? (Date.parse(r.trial_end) > Date.now() ? 'on trial' : 'trial ended') : r.status === 'active' ? 'paying' : r.status === 'past_due' ? 'payment failed' : 'cancelled';
-  const cnt = k => rows.filter(r => state(r) === k).length;
-  v.innerHTML = `<h1>Admin</h1>
-    <a href="#" data-nav="settings" style="color:var(--gold2)">← Back to settings</a>
-    ${A.err ? `<div class="notice err">${esc(A.err)}</div>` : ''}
-    ${!rows ? '<p class="muted">Loading…</p>' : `
-    <div class="card"><dl class="kv">
-      <dt>Sign-ups</dt><dd>${rows.length}</dd><dt>On free trial</dt><dd>${cnt('on trial')}</dd><dt>Paying</dt><dd>${cnt('paying')}</dd>
-      <dt>Free passes</dt><dd>${cnt('free pass')}</dd><dt>Trial ended</dt><dd>${cnt('trial ended')}</dd><dt>Payment failed / cancelled</dt><dd>${cnt('payment failed') + cnt('cancelled')}</dd>
-    </dl><button class="btn block" data-act="adminReload" style="margin-top:10px">Refresh</button></div>
-    ${adminUsageHtml(A)}
-    ${adminChartsHtml(A)}
-    <h2>Give someone a free pass</h2>
-    <div class="card"><label class="f"><span>Their email address</span><input id="adminEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="kyle@example.com"><small>Works before or after they sign up. They get full access with no payment.</small></label>
-      <button class="btn gold block" data-act="adminCompEmail">Give free pass</button></div>
-    <h2>Feedback${A.fb ? ' (' + A.fb.filter(x => x.status === 'new').length + ' new)' : ''}</h2>
-    ${A.fbErr ? `<div class="notice">${esc(A.fbErr)}</div>` : ''}
-    ${(A.fb || []).slice(0, 30).map(x => `<div class="card"><div class="small muted">${esc(x.kind)} · ${esc(x.status)} · ${esc(x.email || '')} · ${ukDate((x.created_at || '').slice(0, 10))} · ${esc(x.app_version || '')} · ${esc(x.screen || '')}</div>
-      <div style="margin:6px 0;white-space:pre-wrap">${esc(x.message)}</div>
-      <div class="row">${['new', 'fixing', 'done'].map(s => `<button class="btn grow ${x.status === s ? 'gold' : 'ghost'}" data-act="adminFbStatus" data-id="${x.id}" data-v="${s}">${s}</button>`).join('')}</div></div>`).join('') || (A.fbErr ? '' : '<p class="muted">No feedback yet.</p>')}
-    <h2>Everyone</h2>
-    ${rows.map(r => `<div class="card"><div class="t" style="font-weight:700">${esc(r.email)}</div>
-      <div class="small muted">${esc(state(r))}${r.confirmed ? '' : ' · email not confirmed'} · joined ${ukDate((r.created_at || '').slice(0, 10))}${r.last_active ? ' · last active ' + ukDate(r.last_active.slice(0, 10)) : ''}${r.last_sign_in ? ' · last sign-in ' + ukDate(r.last_sign_in.slice(0, 10)) : ''}${r.status === 'trialing' && !r.comped ? ' · trial ends ' + ukDate((r.trial_end || '').slice(0, 10)) : ''}</div>
-      <button class="btn block ${r.comped ? 'ghost' : ''}" style="margin-top:8px" data-act="adminComp" data-id="${r.user_id}" data-v="${r.comped ? '' : '1'}">${r.comped ? 'Remove free pass' : 'Give free pass'}</button>${r.comped || r.status === 'active' ? '' : `<button class="btn block" style="margin-top:8px" data-act="adminExtend" data-id="${r.user_id}">Extend trial by 14 days</button>`}<button class="btn block ghost" style="margin-top:8px;color:#e5645a;border-color:#e5645a" data-act="adminDelete" data-id="${r.user_id}" data-em="${esc(r.email)}">Delete this user</button></div>`).join('') || '<p class="muted">Nobody yet.</p>'}`}`;
-}
 function adminChartsHtml(A) {
   if (A.dailyErr) return `<h2>Graphs</h2><div class="notice">${esc(A.dailyErr)}</div>`;
   const d = A.daily; if (!d || !d.length) return '';
@@ -1475,15 +1448,6 @@ function adminUsageHtml(A) {
     <div class="card"><b>Finished documents by type</b><dl class="kv" style="margin-top:8px">${types || '<dt>None yet</dt><dd></dd>'}</dl></div>
     <div class="card"><b>How much people use it</b><dl class="kv" style="margin-top:8px"><dt>No documents yet</dt><dd>${sg.none_yet ?? 0}</dd><dt>1 to 5</dt><dd>${sg.one_to_5 ?? 0}</dd><dt>6 to 20</dt><dd>${sg.six_to_20 ?? 0}</dd><dt>Over 20</dt><dd>${sg.over_20 ?? 0}</dd></dl></div>`;
 }
-async function adminLoad() {
-  ui.admin = ui.admin || {}; ui.admin.err = '';
-  try { ui.admin.fb = await CLOUD.rpc('admin_feedback'); } catch (e) { ui.admin.fb = ui.admin.fb || null; ui.admin.fbErr = /does not exist|schema cache|404/i.test(e.message) ? 'Feedback table not set up yet.' : ''; }
-  try { ui.admin.usage = await CLOUD.rpc('admin_usage'); ui.admin.usageErr = ''; } catch (e) { ui.admin.usageErr = /does not exist|schema cache|404/i.test(e.message) ? 'Usage totals are not switched on yet. Run backend/v209-usage.sql once in Supabase.' : ''; }
-  try { ui.admin.daily = await CLOUD.rpc('admin_daily'); ui.admin.dailyErr = ''; } catch (e) { ui.admin.dailyErr = /does not exist|schema cache|404/i.test(e.message) ? 'Graphs are not switched on yet. Run backend/v272-daily.sql once in Supabase.' : ''; }
-  try { ui.admin.rows = await CLOUD.rpc('admin_overview'); } catch (e) { ui.admin.err = /not allowed/i.test(e.message) ? 'This account is not an admin.' : 'Could not load: ' + e.message; ui.admin.rows = ui.admin.rows || []; }
-  if (ui.view === 'admin') render();
-}
-
 /* ---------- the form wizard ---------- */
 function renderForm(v, nav) {
   const r = ui.rec, s = ui.step, steps = stepsOf(r), t = typeOf(r);
@@ -3324,7 +3288,7 @@ document.addEventListener('click', async e => {
   if (a === 'adminFbStatus') { try { await CLOUD.rpc('admin_feedback_status', { target: b.dataset.id, val: b.dataset.v }); toast('Updated'); } catch (e) { toast('Could not update: ' + e.message); } adminLoad(); return; }
   if (a === 'newsDismiss') { nsSet(); render(); return; }
   if (a === 'helpBack') { ui.view = ui.helpFrom && ui.helpFrom !== 'help' && (ui.helpFrom !== 'form' || ui.rec) ? ui.helpFrom : 'home'; render(); return; }
-  if (await calAct(a, b) || await dataAct(a, b)) return;
+  if (await calAct(a, b) || await dataAct(a, b) || await accountAct(a, b)) return;
   switch (a) {
     case 'newRec': ui.pick = { types: { [b.dataset.type]: true }, customer: null }; startJob(); break;   /* one form chosen: open it straight away (Several forms at one visit is its own button) */
     case 'pickToggle': ui.pick.types[b.dataset.t] = !ui.pick.types[b.dataset.t]; render(); break;
@@ -3541,7 +3505,7 @@ document.addEventListener('click', async e => {
     case 'adminExtend': try { await CLOUD.rpc('admin_extend_trial', { target: b.dataset.id, days: 14 }); toast('Trial extended by 14 days'); } catch (e) { toast(e.message); } adminLoad(); break;
     case 'adminDelete': {
       if (!confirm('Delete ' + b.dataset.em + '?\n\nThis erases their account and ALL of their customers, records, invoices and bookings. It cannot be undone.')) break;
-      try { await CLOUD.rpc('admin_delete_user', { target: b.dataset.id }); toast('User deleted'); } catch (e) { toast(/function .* not|does not exist|schema cache/i.test(e.message) ? 'Run the new database step first (v320-delete-user.sql)' : e.message); } adminLoad(); break;
+      try { await CLOUD.rpc('admin_delete_user', { target: b.dataset.id }); alert('User deleted.\n\nTo remove their photos too: Supabase > Storage > files > delete the folder named ' + b.dataset.id); ui.admin.person = null; } catch (e) { toast(/function .* not|does not exist|schema cache/i.test(e.message) ? 'Run the new database step first (v320-delete-user.sql)' : e.message); } adminLoad(); break;
     }
     case 'adminCompEmail': { const em = (document.getElementById('adminEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { toast('Enter a valid email address'); break; } try { await CLOUD.rpc('admin_comp_email', { addr: em, val: true }); toast('Free pass saved for ' + em); document.getElementById('adminEmail').value = ''; } catch (e) { toast(e.message); } adminLoad(); break; }
     case 'syncNow': await syncAll(true); break;
